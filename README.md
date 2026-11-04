@@ -39,12 +39,6 @@ The original project by 0xbaksa is built around a **laptop with a Wi-Fi connecti
 
 ---
 
-**Share a Windows laptop's internet with an iPhone over a USB cable. No Wi-Fi hotspot, no Bluetooth, no extra hardware. It uses the same CDC-NCM path macOS "Internet Sharing → iPhone USB" uses, reproduced on Windows 11 with in-box drivers.**
-
-`reverse tethering` · `iPhone` · `Windows 11` · `CDC-NCM` · `usbccgp` · `Internet Connection Sharing` · `hotel wifi one device limit` · `USB Ethernet` · `usbmuxd mode switch`
-
----
-
 ## TL;DR
 
 ![USB Share running: mode switch, NCM adapter up, ICS on, phone leased 192.168.137.180, live counters](docs/usb-share.png)
