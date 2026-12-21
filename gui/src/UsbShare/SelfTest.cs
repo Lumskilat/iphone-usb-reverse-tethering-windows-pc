@@ -328,6 +328,20 @@ public static class SelfTest
             reported.Notes.Any(n => n.Key == "NoteAutoReconnectOff"));
         check("dan tidak diam-diam mencoba belakangan",
             Play(manual, Vanished(), start.AddMinutes(10), 4).Action == WatchdogAction.None);
+
+        // Windows menahan perangkat menunggu restart (2026-12-21, iPhone
+        // sungguhan): backoff hanya mengulang penolakan yang sama.
+        var held = new WatchdogMachine();
+        held.Start(T0);
+        held.Step(Vanished(), T0.AddSeconds(3));
+        var reboot = held.NotifyRebootRequired();
+        check("menunggu restart menghentikan sesi, bukan menjadwalkan percobaan lagi",
+            held.State == SessionState.Idle && held.RetryAt is null &&
+            reboot.Action == WatchdogAction.None &&
+            reboot.Notes.Any(n => n.Key == "NoteRebootSessionStopped"));
+        check("dan probe berikutnya tidak menghidupkan sesi itu sendiri",
+            held.Step(Vanished(), T0.AddMinutes(5)).Action == WatchdogAction.None &&
+            held.State == SessionState.Idle);
     }
 
     // --- Parser engine -----------------------------------------------------------

@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 
 namespace UsbShare.Core;
@@ -183,11 +183,13 @@ public sealed class Loc : INotifyPropertyChanged
         ["UninstallConfirmBody"] = "Ini membatalkan seluruh setup: berbagi internet (ICS) dimatikan, filter libusb dicabut dari iPhone, filter Apple dikembalikan, pengaturan usbccgp dihapus, lalu layanan dan file driver libusb0 dibuang.\n\nImpor foto lewat kabel akan berfungsi lagi sesudah ini. iPhone boleh tetap tercolok; perangkatnya dimulai ulang di akhir, dan restart Windows biasanya tidak perlu. Aplikasi USB Share sendiri tidak terhapus, tapi dia tidak akan bisa berbagi internet sampai driver-nya dipasang lagi.",
         ["NoteDriverInstallStart"] = "Memasang driver lewat Setup.ps1 (jalur bawaan, tanpa Python).",
         ["NoteDriverInstallOk"] = "Driver terpasang dan iPhone terjangkau lewat helper bawaan.",
-        ["NoteDriverInstallFail"] = "Setup gagal (exit {0}). Baris log di atas menyebut langkah yang berhenti; status di panel kanan sudah diperbarui.",
+        ["NoteDriverInstallFail"] = "Setup gagal (exit {0}). Baris log di atas menyebut sebabnya. Kalau filternya terpasang tapi iPhone belum menjawab, cabut iPhone, tunggu 5 detik, colok lagi dalam keadaan tidak terkunci, lalu tekan Install driver sekali lagi - mengulanginya aman.",
         ["NoteDriverUninstallStart"] = "Mencopot driver lewat Uninstall.ps1.",
         ["NoteDriverUninstallOk"] = "Driver tercopot. Impor foto lewat kabel seharusnya kembali; status di panel kanan sudah diperbarui.",
         ["NoteDriverUninstallFail"] = "Uninstall selesai dengan exit {0}. Periksa log di atas dan status di panel kanan sebelum mencoba lagi.",
         ["NoteDriverCancelled"] = "Dibatalkan. Tidak ada yang diubah.",
+        ["NoteRebootRequired"] = "Windows sedang menahan iPhone dalam status menunggu restart (pending system reboot), biasanya sesudah driver dicopot lalu dipasang lagi. Filter dan layanannya bisa terlihat sehat, tapi Windows menolak mengaktifkan tumpukan driver barunya, jadi menunggu atau mengulang tidak akan menembusnya. Restart Windows sekali, colok iPhone dalam keadaan tidak terkunci, lalu coba lagi - itu perbaikan yang pasti. Cabut iPhone, tunggu 5 detik penuh, lalu colok lagi kadang sudah cukup membersihkan statusnya, jadi itu boleh dicoba dulu kalau restart sekarang mengganggu.",
+        ["NoteRebootSessionStopped"] = "Sesi dihentikan supaya watchdog tidak mengulang percobaan yang pasti gagal. Sesudah Windows direstart, atau sesudah iPhone dicabut-colok dan statusnya bersih, tekan Mulai lagi.",
 
         ["SectionSettings"] = "Pengaturan",
         ["LabelLanguage"] = "Bahasa",
@@ -391,11 +393,13 @@ public sealed class Loc : INotifyPropertyChanged
         ["UninstallConfirmBody"] = "This undoes the whole setup: internet sharing (ICS) is turned off, the libusb filter is detached from the iPhone, Apple's filter is restored, the usbccgp settings are removed, and the libusb0 service and driver file are deleted.\n\nPhoto import over the cable will work again afterwards. The iPhone can stay plugged in; its device is restarted at the end, and restarting Windows usually isn't needed. The USB Share app itself isn't deleted, but it won't be able to share internet until the driver is installed again.",
         ["NoteDriverInstallStart"] = "Installing the driver through Setup.ps1 (built-in path, no Python).",
         ["NoteDriverInstallOk"] = "Driver installed, and the iPhone is reachable through the built-in helper.",
-        ["NoteDriverInstallFail"] = "Setup failed (exit {0}). The log above names the step that stopped; the status on the right has been refreshed.",
+        ["NoteDriverInstallFail"] = "Setup failed (exit {0}). The log line above names the cause. If the filter installed but the iPhone did not answer yet, unplug it, wait 5 seconds, plug it back in unlocked, then press Install driver again - repeating it is safe.",
         ["NoteDriverUninstallStart"] = "Removing the driver through Uninstall.ps1.",
         ["NoteDriverUninstallOk"] = "Driver removed. Photo import over the cable should be back; the status on the right has been refreshed.",
         ["NoteDriverUninstallFail"] = "Uninstall finished with exit {0}. Check the log above and the status on the right before trying again.",
         ["NoteDriverCancelled"] = "Cancelled. Nothing was changed.",
+        ["NoteRebootRequired"] = "Windows is holding the iPhone pending a system reboot, usually after the driver was removed and installed again. The filter and its service can look healthy, but Windows refuses to activate the new driver stack, so waiting or repeating won't get through it. Restart Windows once, plug the iPhone back in unlocked, then try again - that's the fix that always works. Unplugging the iPhone, waiting a full 5 seconds, and plugging it back in sometimes clears the status by itself, so that's worth trying first if restarting right now is in the way.",
+        ["NoteRebootSessionStopped"] = "The session was stopped so the watchdog doesn't keep repeating an attempt that can't succeed. After Windows restarts, or after the iPhone has been unplugged and plugged back in with the status clear, press Start again.",
 
         ["SectionSettings"] = "Settings",
         ["LabelLanguage"] = "Language",

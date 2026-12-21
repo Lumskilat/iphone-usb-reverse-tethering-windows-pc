@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -24,8 +24,8 @@
          Core/Credits.cs dan dialog Tentang untuk keterangannya. -->
     <Copyright>MIT License. Copyright (c) 2026 Baksa (0xbaksa). Copyright (c) 2026 Lumskilat (modifications)</Copyright>
     <Description>GUI untuk reverse tethering iPhone lewat USB (watchdog, statistik, dan log di atas USB-Share.ps1)</Description>
-    <Version>1.5.0</Version>
-    <FileVersion>1.5.0.0</FileVersion>
+    <Version>1.5.1</Version>
+    <FileVersion>1.5.1.0</FileVersion>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
 

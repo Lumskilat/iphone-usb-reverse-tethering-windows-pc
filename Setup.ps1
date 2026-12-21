@@ -1,4 +1,4 @@
-# One-time setup for iPhone USB reverse tethering on Windows. Run once, as admin, with the iPhone plugged in.
+﻿# One-time setup for iPhone USB reverse tethering on Windows. Run once, as admin, with the iPhone plugged in.
 # Everything it changes is listed in README.md and reverted by Uninstall.ps1.
 #
 #   1. pyusb for the current Python (skipped with -Native: the GUI carries the mode tool itself)
@@ -44,6 +44,23 @@ function Invoke-NativeMode([string[]]$argv) {
     } finally { Remove-Item $o, $e -Force -ErrorAction SilentlyContinue }
 }
 
+function Test-DeviceRebootRequired([string]$phoneId) {
+    # DEVPKEY_Device_IsRebootRequired; see USB-Share.ps1 for the 2026-12-21 real-iPhone
+    # story. In short: after a clean driver uninstall Windows can hold the composite
+    # device "pending system reboot", the filter then registers and its service runs,
+    # but the stack never activates and verification waits the full 25s for nothing.
+    try {
+        $p = Get-PnpDeviceProperty -InstanceId $phoneId -KeyName 'DEVPKEY_Device_IsRebootRequired' -ErrorAction Stop
+        return [bool]$p.Data
+    } catch { return $false }
+}
+function Assert-NoRebootRequired([string]$phoneId) {
+    # The token lets the GUI show this in the user's language.
+    if (Test-DeviceRebootRequired $phoneId) {
+        throw 'Windows is holding the iPhone pending a system reboot, so the new driver stack will not activate and waiting will not help. Restart Windows once, plug the iPhone back in unlocked, then run Setup again. [USBSHARE_REBOOT_REQUIRED]'
+    }
+}
+
 try {
     if ($Native) {
         Step 'Mode tool (built in, no Python)'
@@ -84,6 +101,11 @@ try {
     $id = $phone.InstanceId
     Info "$($phone.FriendlyName) [$($phone.Status)] $id"
 
+    # Before touching the driver at all: a device already pending a reboot (typically
+    # from a clean uninstall minutes earlier) would take the filter registration and
+    # still never answer, and the user would learn that only after the full verification.
+    Assert-NoRebootRequired $id
+
     Step 'libusb-win32 filter driver on the iPhone composite device'
     if (-not (Get-Service libusb0 -ErrorAction SilentlyContinue) -or -not ((Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Enum\$id").UpperFilters -contains 'libusb0')) {
         & $exe install "--device=$HwId" | Out-Null
@@ -117,12 +139,22 @@ try {
     $t = 0; while ($t -lt 25 -and (Get-PnpDevice -InstanceId $id).Status -ne 'OK') { Start-Sleep 1; $t++ }
     Ok "device restarted: $((Get-PnpDevice -InstanceId $id).Status)"
 
+    # The restart above can itself leave the device pending a reboot.
+    Assert-NoRebootRequired $id
+
     Step 'verification'
-    Start-Sleep 3
-    if ($Native) { $r = Invoke-NativeMode @('get'); $out = $r.out; $rc = $r.rc }
-    else { $out = & python (Join-Path $PSScriptRoot 'iphone_mode.py') get 2>&1; $rc = $LASTEXITCODE }
+    # Poll, do not take one sample. The composite device reports OK seconds before
+    # the libusb filter is enumerable (2026-12-21, real iPhone: one sample 3s after
+    # the restart saw 0 devices and called the whole setup failed, while the very
+    # next run answered GET_MODE 3:3:3:0). The native helper waits in-process; the
+    # Python path loops here.
+    if ($Native) { $r = Invoke-NativeMode @('get', '--wait=25'); $out = $r.out; $rc = $r.rc }
+    else {
+        $deadline = (Get-Date).AddSeconds(25)
+        do { $out = & python (Join-Path $PSScriptRoot 'iphone_mode.py') get 2>&1; $rc = $LASTEXITCODE; if ($rc -ne 0) { Start-Sleep -Milliseconds 500 } } while ($rc -ne 0 -and (Get-Date) -lt $deadline)
+    }
     Info ($out -join ' | ')
-    if ($rc -ne 0) { throw 'the mode tool cannot reach the phone through the filter yet - unplug/replug and run: USB-Share.ps1 status' }
+    if ($rc -ne 0) { throw 'the filter is installed and its service is running, but the iPhone still did not answer through it after 25 seconds. Unplug the iPhone, wait 5 seconds, plug it back in (unlock it), then run Setup again - it is safe to repeat. If it still fails, restart Windows once and run Setup again.' }
     Ok 'phone reachable through the filter'
     Write-Host ''
     Write-Host '  Setup complete. Double-click "USB Share.cmd" to start sharing.' -ForegroundColor Green

@@ -215,6 +215,24 @@ public sealed class WatchdogMachine
         return decision;
     }
 
+    /// <summary>
+    /// Windows menahan perangkatnya menunggu restart. Ini satu-satunya
+    /// kegagalan yang menghentikan sesi sendiri: backoff 5 sampai 60 detik
+    /// hanya mengulang urutan yang pasti ditolak, karena tumpukan driver
+    /// barunya tidak akan aktif sebelum Windows direstart (atau statusnya
+    /// bersih sesudah cabut-colok fisik). Keadaan kembali Idle, jadi Mulai
+    /// berikutnya adalah keputusan user, bukan tebakan watchdog.
+    /// </summary>
+    public WatchdogDecision NotifyRebootRequired()
+    {
+        var decision = new WatchdogDecision();
+        _operationRunning = false;
+        if (!SessionActive) return decision;
+        Stop();
+        decision.Notes.Add(new WatchdogNote("WARN", "NoteRebootSessionStopped"));
+        return decision;
+    }
+
     // --- Langkah per keadaan -------------------------------------------------
 
     private void StepWaitingPhone(Probe probe, DateTimeOffset now, WatchdogDecision decision)

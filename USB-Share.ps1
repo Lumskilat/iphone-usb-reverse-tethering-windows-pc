@@ -1,4 +1,4 @@
-# USB Share - iPhone USB reverse tethering on Windows.
+﻿# USB Share - iPhone USB reverse tethering on Windows.
 #
 #   USB-Share.ps1              plug-and-go (auto) - default
 #   USB-Share.ps1 menu         interactive menu
@@ -214,9 +214,38 @@ function Invoke-Pnputil([string[]]$argv) {
     $ErrorActionPreference = 'Continue'
     $out = & pnputil @argv 2>&1
     $rc = $LASTEXITCODE
-    foreach ($l in $out) { if ("$l".Trim()) { Log DBG "pnputil: $l" } }
-    if ($rc -ne 0 -and $rc -ne 3010) { Log WARN "pnputil $($argv -join ' ') exited $rc (continuing; the state check that follows is what counts)" }
+    $lines = @($out | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    foreach ($l in $lines) { Log DBG "pnputil: $l" }
+    if ($rc -ne 0 -and $rc -ne 3010) {
+        # The output itself goes in the warning, not only to DBG: DBG is suppressed
+        # unless debug is on, so a bare "exited 50" left nothing to diagnose from
+        # (50 = ERROR_NOT_SUPPORTED, typically a restart Windows refuses because
+        # the device is already mid-operation or pending a previous one).
+        Log WARN "pnputil $($argv -join ' ') exited $rc`: $($lines -join ' | ') (continuing; the state check that follows is what counts)"
+    }
     return $rc
+}
+function Test-DeviceRebootRequired([string]$phoneId) {
+    # DEVPKEY_Device_IsRebootRequired. 2026-12-21, real iPhone: after a clean driver
+    # uninstall and a fresh install the filter was registered and its service was running,
+    # yet libusb0 saw 0 devices, because Windows was still holding the composite device
+    # "pending system reboot" from the uninstall and refused restart/disable/enable
+    # (pnputil 50, "Device is pending system reboot to complete a previous operation").
+    # No amount of waiting or repairing from code activates a driver stack in that state,
+    # so this is read BEFORE the long waits, not diagnosed after them. A missing property
+    # or a vanished device reads as $false: those have their own checks downstream.
+    try {
+        $p = Get-PnpDeviceProperty -InstanceId $phoneId -KeyName 'DEVPKEY_Device_IsRebootRequired' -ErrorAction Stop
+        return [bool]$p.Data
+    } catch { Log DBG "reboot-required check skipped: $($_.Exception.Message)"; return $false }
+}
+function Assert-NoRebootRequired([string]$phoneId) {
+    # The token at the end is stable on purpose: the GUI recognises it and shows the
+    # explanation in the user's language instead of this English line, and it stops the
+    # watchdog rather than retrying an operation that cannot succeed.
+    if (Test-DeviceRebootRequired $phoneId) {
+        Fail 'Windows is holding the iPhone pending a system reboot, so the new driver stack will not activate and waiting will not help. Restart Windows once, plug the iPhone back in unlocked, then try again. [USBSHARE_REBOOT_REQUIRED]'
+    }
 }
 # Windows' photo-import (WPD/PTP) driver opens a session on the phone, which makes iOS show
 # "Trust This Computer?" and re-enumerate USB after the answer - that resets the mode mid-sequence.
@@ -280,10 +309,19 @@ function Invoke-NativeModeTool([string[]]$argv) {
         # WaitForExit on the process object returns when the process actually exits.
         $p = Start-Process -FilePath $script:NativeExe -ArgumentList $args -PassThru -NoNewWindow `
             -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+        # Cache the handle BEFORE waiting. Without this, .NET has nothing to query
+        # once a fast helper has already exited, and $p.ExitCode comes back $null -
+        # and $null -ne 0 is $true, so every successful GET_MODE was read as a
+        # failure (proven 2026-12-21 on the first real iPhone: the log showed
+        # "GET_MODE 3:3:3:0" followed by "filter not reachable"). Touching .Handle
+        # here keeps the process handle open until ExitCode has been read.
+        $null = $p.Handle
         $p.WaitForExit()
         $out = @()
         foreach ($f in $outFile, $errFile) { if (Test-Path $f) { $out += @(Get-Content $f | Where-Object { "$_".Trim() }) } }
-        return @{ rc = $p.ExitCode; out = $out }
+        $rc = $p.ExitCode
+        if ($null -eq $rc) { $rc = 2; $out += 'mode tool exit code could not be read (process handle lost); treating as unreachable' }
+        return @{ rc = $rc; out = $out }
     } finally {
         Remove-Item $outFile, $errFile -Force -ErrorAction SilentlyContinue
     }
@@ -812,6 +850,9 @@ function Start-Share([switch]$SkipWait) {
         return
     }
 
+    # Only the full sequence needs this: an adapter that is already Up proved the driver
+    # stack is live, reboot flag or not, and the ICS-only path above already returned.
+    Assert-NoRebootRequired $phoneId
     End-Stage
     Begin-Stage 'reset-usb'
     Log STEP '1/3 reset phone to initial USB mode'
@@ -836,6 +877,9 @@ function Start-Share([switch]$SkipWait) {
     Begin-Stage 'wait-filter'
     $m = Wait-ModeTool 15
     if ($m.rc -ne 0) {
+        # The restart above can itself leave the device pending a reboot. Repairing a
+        # healthy filter for another 15 seconds was exactly the 2026-12-21 dead end.
+        Assert-NoRebootRequired $phoneId
         Log WARN 'filter not reachable yet; checking driver / filter and repairing'
         Begin-Stage 'repair-filter'
         $null = Repair-Filter $phoneId
@@ -1230,6 +1274,17 @@ function Invoke-EngineSelfTest {
     Begin-Stage 'left-open'
     Write-TimingSummary 'selftest' ([Diagnostics.Stopwatch]::StartNew())
     Check 'a stage left open by a failure is still accounted for' ($script:StageStack.Count -eq 0 -and [bool]($script:StageRecords | Where-Object { $_.Key -eq 'left-open' }))
+
+    # Regression, 2026-12-21 real iPhone: Start-Process -PassThru + WaitForExit()
+    # without caching .Handle made ExitCode $null, and $null -ne 0 is $true, so a
+    # successful GET_MODE was treated as failure. "devices" exits 0 whether or not
+    # a phone is plugged in, which makes it the right probe for this.
+    if ($script:NativeExe) {
+        $r = Invoke-NativeModeTool @('devices')
+        Check 'native mode tool exit code is read back, not lost as $null' ($null -ne $r.rc -and $r.rc -eq 0) "rc=[$($r.rc)] $($r.out -join ' ')"
+    } else { Write-Host 'SKIP  native mode tool exit code (no USBShare.exe next to the engine)' }
+
+    Check 'reboot-required check on a device that does not exist reads as no, not an exception' (-not (Test-DeviceRebootRequired 'USB\VID_0000&PID_0000\USBShareSelfTest'))
 
     Write-Host $(if ($script:SelfTestFailures) { "ENGINE SELFTEST GAGAL ($script:SelfTestFailures)" } else { 'ENGINE SELFTEST LULUS' })
     return $script:SelfTestFailures

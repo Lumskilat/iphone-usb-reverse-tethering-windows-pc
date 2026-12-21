@@ -60,6 +60,9 @@ public sealed class MainViewModel : ViewModelBase
     private bool _stopping;
     private bool _driverRunning;
     private bool _driverUninstalling;
+    // Diatur sinkron di OnEngineEvent saat engine/Setup mengirim token
+    // USBSHARE_REBOOT_REQUIRED, dibaca sesudah operasinya selesai.
+    private bool _rebootRequired;
     private CancellationTokenSource? _operationCancel;
     private Task? _operationTask;
     private string _setupSignature = "";
@@ -457,6 +460,7 @@ public sealed class MainViewModel : ViewModelBase
     private async Task RunOperationAsync(WatchdogAction action)
     {
         _operationRunning = true;
+        _rebootRequired = false;
         _operationCancel = new CancellationTokenSource();
         _operationStarted = DateTimeOffset.Now;
         // Pemulihan menghitung waktunya sendiri; koneksi pertama dihitung
@@ -480,7 +484,12 @@ public sealed class MainViewModel : ViewModelBase
             // dengan backoff. StopSessionAsync yang mengambil alih.
             if (!_stopping)
             {
-                ApplyDecision(_machine.NotifyOperationResult(result.Success, DateTimeOffset.Now));
+                // Menunggu restart bukan kegagalan biasa: watchdog yang
+                // mengulang dengan backoff hanya akan menabrak penolakan
+                // Windows yang sama, jadi sesinya berhenti bersih.
+                ApplyDecision(!result.Success && _rebootRequired
+                    ? _machine.NotifyRebootRequired()
+                    : _machine.NotifyOperationResult(result.Success, DateTimeOffset.Now));
                 // Engine mengirim probe penutup dari proses yang sama, tempat
                 // modulnya sudah termuat. Memakai potret itu menghemat satu
                 // powershell.exe utuh, dan user mendengar "terhubung" dari
@@ -682,6 +691,7 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         _driverRunning = true;
+        _rebootRequired = false;
         _driverUninstalling = uninstall;
         Refresh();
         try
@@ -696,6 +706,12 @@ public sealed class MainViewModel : ViewModelBase
                 TimeSpan.FromMinutes(10), CancellationToken.None);
             if (result.Success)
                 AddLog("OK", L[uninstall ? "NoteDriverUninstallOk" : "NoteDriverInstallOk"]);
+            else if (_rebootRequired)
+            {
+                // Penjelasannya sudah masuk log dalam bahasa user saat
+                // token-nya datang; pesan gagal generik yang menyuruh
+                // cabut-colok dan mengulang hanya akan membingungkan.
+            }
             else
                 AddLog("ERR", L.Format(
                     uninstall ? "NoteDriverUninstallFail" : "NoteDriverInstallFail",
@@ -830,6 +846,10 @@ public sealed class MainViewModel : ViewModelBase
 
     private void OnEngineEvent(EngineEvent engineEvent)
     {
+        // Token stabil dari engine/Setup, ditangkap sinkron di sini karena
+        // hasil operasinya bisa tiba sebelum dispatcher sempat menggambar.
+        if (engineEvent.Message.Contains("USBSHARE_REBOOT_REQUIRED", StringComparison.Ordinal))
+            _rebootRequired = true;
         // Handler keluaran proses jalan di thread pool; koleksi yang
         // ter-binding hanya boleh disentuh dari UI thread.
         Application.Current?.Dispatcher.BeginInvoke(() =>
@@ -842,7 +862,11 @@ public sealed class MainViewModel : ViewModelBase
                 if (engineEvent.StageEvent == "start") SetStage(engineEvent.Stage);
                 return;
             }
-            AddLog(engineEvent.Level, engineEvent.Message, engineEvent.Time);
+            AddLog(engineEvent.Level,
+                engineEvent.Message.Contains("USBSHARE_REBOOT_REQUIRED", StringComparison.Ordinal)
+                    ? L["NoteRebootRequired"]
+                    : engineEvent.Message,
+                engineEvent.Time);
         });
     }
 

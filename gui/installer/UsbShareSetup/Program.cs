@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -110,7 +110,7 @@ public static class Program
                                 ?? Engine.DefaultDirectory;
                 var version = payload?.Info.Version
                               ?? Engine.FindExisting()?.Version
-                              ?? "1.5.0";
+                              ?? "1.5.1";
                 var removeDriver = Engine.ShouldRemoveDriver(
                     Engine.DriverInstalled(), silent: true, options.RemoveDriver, userSaidYes: false);
                 var result = Engine.Uninstall(directory, version, removeDriver, silent: true, log);

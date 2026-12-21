@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 
 namespace UsbShare;
 
@@ -10,7 +10,7 @@ namespace UsbShare;
 public static class AppPaths
 {
     public const string AppName = "UsbShare";
-    public const string Version = "1.5.0";
+    public const string Version = "1.5.1";
 
     public static string DataDirectory
     {
