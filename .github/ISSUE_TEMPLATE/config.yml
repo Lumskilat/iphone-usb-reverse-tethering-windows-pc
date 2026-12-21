@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Install guide / Panduan install driver"
+    url: https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc#install-and-first-use
+    about: "Six steps from a clean driver, plus the pending-reboot case. Worth a read before opening an issue. / Enam langkah dari driver bersih, termasuk kasus pending reboot. Layak dibaca sebelum membuka issue."

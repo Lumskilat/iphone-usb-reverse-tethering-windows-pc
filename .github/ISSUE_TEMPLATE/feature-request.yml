@@ -1,0 +1,27 @@
+name: "Feature request / Usulan fitur"
+description: "Something USBShare should do, or do better. / Sesuatu yang sebaiknya bisa dilakukan USBShare, atau dilakukan lebih baik."
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Indonesian, whichever is easier. / Bahasa Indonesia atau Inggris, mana yang lebih gampang.
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What are you trying to do? / Kamu lagi mau ngapain?"
+      description: "The situation first — a dorm LAN, a work PC, gaming, whatever it is. The situation usually suggests a better fix than the feature does. / Situasinya dulu — LAN kos, PC kantor, main game, apa pun. Situasi biasanya menunjukkan perbaikan yang lebih baik daripada fiturnya."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: "What would you like the app to do? / Aplikasinya pengin kamu suruh ngapain?"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: "Anything else / Yang lain"
+      description: "Optional. Screenshots, other tools that do this well, or whether you'd be willing to test a build on your iPhone. / Boleh kosong. Screenshot, alat lain yang bagus di hal ini, atau apakah kamu mau menguji build-nya di iPhone-mu."

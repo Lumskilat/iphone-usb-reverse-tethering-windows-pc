@@ -1,0 +1,95 @@
+name: "Bug report / Laporan masalah"
+description: "Something didn't work — driver, connecting, or a dropped session. / Ada yang tidak jalan — driver, sambungan, atau sesi yang putus."
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Answer in English or Indonesian, whichever is easier.
+        Jawab pakai Bahasa Indonesia atau Inggris, mana yang lebih gampang.
+
+        **Before you unplug anything:** press **Salin laporan** (Copy report) in the app's Log panel and paste the result below. That report is usually the difference between a fix and a guessing game.
+        **Sebelum mencabut apa pun:** tekan **Salin laporan** di panel Log aplikasi, lalu tempel hasilnya di bawah. Laporan itu biasanya yang menentukan masalahmu bisa diperbaiki atau cuma ditebak-tebak.
+  - type: dropdown
+    id: where
+    attributes:
+      label: "Where did it get stuck? / Macetnya di mana?"
+      options:
+        - "Installing the driver / Install driver"
+        - "The log says pending reboot / Log-nya menyebut pending reboot"
+        - "Start never connects / Mulai tidak pernah nyambung"
+        - "It connected, then dropped mid-session / Sempat nyambung, lalu putus di tengah sesi"
+        - "Stopping or uninstalling / Berhenti atau uninstall"
+        - "Something else / Yang lain"
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: "Diagnostic report / Laporan dari tombol Salin laporan"
+      description: "Paste the whole thing, don't trim it. / Tempel semuanya, jangan dipotong."
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "USBShare version / Versi USBShare"
+      placeholder: "1.5.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: "Which download? / Unduhan yang mana?"
+      options:
+        - "Portable (USBShare-Portable.exe)"
+        - "Setup (USBShare-Setup.exe)"
+        - "Built from source / Build sendiri dari repo"
+        - "Command line scripts only / Script command line saja"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: "Windows version / Versi Windows"
+      description: "Win+R, type winver. Include the build number if you can. / Win+R, ketik winver. Sertakan nomor build-nya kalau bisa."
+      placeholder: "Windows 11 Pro 24H2, build 26200"
+    validations:
+      required: true
+  - type: input
+    id: iphone
+    attributes:
+      label: "iPhone model and iOS / Model iPhone dan iOS"
+      placeholder: "iPhone 13, iOS 18.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: upstream
+    attributes:
+      label: "Where does the PC get its internet? / PC-nya dapat internet dari mana?"
+      options:
+        - "LAN / Ethernet cable"
+        - "Wi-Fi built into the PC / Wi-Fi bawaan PC"
+        - "USB Wi-Fi adapter / Adapter Wi-Fi USB"
+        - "Something else / Yang lain"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: "What you did, and what happened / Yang kamu lakukan, dan yang terjadi"
+      description: "Steps in order, including whether you replugged or restarted. If a session dropped, say roughly how long it had been running. / Langkahnya berurutan, termasuk apakah kamu sempat cabut-colok atau restart. Kalau sesinya putus, sebut kira-kira sudah jalan berapa lama."
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Quick checks / Cek cepat"
+      description: "These aren't a gate — they just save a round of questions. / Ini bukan syarat, cuma menghemat satu putaran tanya-jawab."
+      options:
+        - label: "The phone was unlocked and I tapped Trust / HP-nya tidak terkunci dan sudah saya ketuk Percayai"
+        - label: "It's a data cable, not charge-only / Kabelnya kabel data, bukan kabel cas saja"
+        - label: "I tried the in-app guide (Cara install driver) / Saya sudah ikuti panduan di aplikasi"
+        - label: "I replugged once, waiting five full seconds / Saya sudah cabut-colok sekali, menunggu lima detik penuh"
