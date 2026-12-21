@@ -5,6 +5,7 @@
 [![Platform: Windows 10/11 64-bit](https://img.shields.io/badge/platform-Windows%2010%2F11%2064--bit-6b7280)](https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/latest)
 [![.NET 10 WPF](https://img.shields.io/badge/.NET-10%20%C2%B7%20WPF-512bd4)](gui/)
 [![Bahasa: ID / EN](https://img.shields.io/badge/bahasa-ID%20%2F%20EN-0f766e)](#bahasa-indonesia)
+![PROJECT VIEWS](https://visitor-badge.laobi.icu/badge?page_id=Lumskilat.iphone-usb-reverse-tethering-windows-pc&left_text=PROJECT%20VIEWS&right_color=%236f42c1)
 
 USBShare shares a Windows PC's internet connection with an iPhone over a single USB cable. No hotspot, no Python install, and no command line for everyday use: plug the phone in, press **Start**, and the iPhone gets a `192.168.137.x` address routed through the PC. It works from wired LAN/Ethernet or a USB Wi-Fi adapter, not just a laptop's built-in Wi-Fi.
 
