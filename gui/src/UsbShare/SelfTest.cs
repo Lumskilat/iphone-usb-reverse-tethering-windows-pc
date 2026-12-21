@@ -74,6 +74,7 @@ public static class SelfTest
             Xaml(Check);
             VisualLayout(Check);
             MotionChecks(Check);
+            GuideChecks(Check);
 
             if (args.Any(a => a.Equals("--gagal-sengaja", StringComparison.OrdinalIgnoreCase)))
                 Check("kegagalan yang disengaja", false);
@@ -1285,6 +1286,278 @@ public static class SelfTest
         catch (Exception ex)
         {
             check("gerakan jendela utama terukur", false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Panel panduan driver: keputusan ukurannya dimainkan sebagai fungsi
+    /// murni di layar buatan, lalu animasinya sungguhan dijalankan di jendela
+    /// yang tidak ditampilkan. Tepi kanan layar, layar kecil, dan maximized
+    /// tidak bisa dibuktikan dari tangkapan di PC user tanpa menyeret
+    /// jendelanya ke mana-mana, jadi angkanya yang dibuktikan di sini dan
+    /// gambarnya dibuktikan tangkapan jendela sungguhan.
+    /// </summary>
+    private static void GuideChecks(CheckFn check)
+    {
+        try
+        {
+            var big = new Rect(0, 0, 1920, 1040);
+
+            // Layar lega: dashboard tidak membayar ruang panel.
+            var open = GuideLayout.PlanOpen(1120, 200, big, maximized: false);
+            check("panduan di layar lega: jendela melebar selebar panel, dashboard utuh",
+                open.PanelWidth == GuideLayout.PreferredPanel &&
+                open.DashboardWidth == 1120 && open.WindowLeft == 200 &&
+                open.WidenedBy == GuideLayout.PreferredPanel && open.LeftShift == 0,
+                $"panel {open.PanelWidth:0}, dashboard {open.DashboardWidth:0}, " +
+                $"jendela {open.WindowWidth:0} di {open.WindowLeft:0}");
+
+            // Jendela yang sudah diperbesar user mempertahankan ukurannya.
+            var enlarged = GuideLayout.PlanOpen(1400, 100, big, maximized: false);
+            check("jendela yang diperbesar user tetap selebar itu dashboard-nya",
+                enlarged.DashboardWidth == 1400 &&
+                enlarged.PanelWidth == GuideLayout.PreferredPanel);
+
+            // Tepi kanan: jendelanya geser ke kiri secukupnya, panelnya utuh.
+            var edge = GuideLayout.PlanOpen(1120, 760, big, maximized: false);
+            check("dekat tepi kanan jendela geser ke kiri, tidak menjorok keluar",
+                edge.WindowLeft + edge.WindowWidth <= big.Right &&
+                edge.WindowLeft >= big.Left && edge.LeftShift < 0 &&
+                edge.DashboardWidth == 1120 &&
+                edge.PanelWidth == GuideLayout.PreferredPanel,
+                $"kiri 760 jadi {edge.WindowLeft:0}, kanan {edge.WindowLeft + edge.WindowWidth:0} dari {big.Right:0}");
+            var back = GuideLayout.PlanClose(edge.WindowWidth, edge.WindowLeft,
+                edge.WidenedBy, edge.LeftShift, big, maximized: false);
+            check("menutup di tepi kanan mengembalikan lebar dan tempat semula",
+                back.Width == 1120 && back.Left == 760,
+                $"kembali {back.Width:0} di {back.Left:0}");
+
+            // Seretan dan perubahan ukuran selagi terbuka tidak dibuang.
+            var moved = GuideLayout.PlanClose(edge.WindowWidth + 60, edge.WindowLeft - 40,
+                edge.WidenedBy, edge.LeftShift, big, maximized: false);
+            check("ukuran dan seretan user selagi panduan terbuka ikut terbawa",
+                moved.Width == 1180 && moved.Left == 720,
+                $"jadi {moved.Width:0} di {moved.Left:0}");
+
+            // Layar kecil, urutan korbannya: panel menyempit dulu, baru
+            // dashboard, dan jendelanya tidak pernah keluar area kerja.
+            var laptop = GuideLayout.PlanOpen(1120, 80, new Rect(0, 0, 1366, 728), false);
+            var small = GuideLayout.PlanOpen(1120, 80, new Rect(0, 0, 1280, 680), false);
+            var tiny = GuideLayout.PlanOpen(1120, 0, new Rect(0, 0, 1024, 600), false);
+            check("layar kecil: panel menyempit dulu, dashboard sesudahnya, tidak ada yang keluar layar",
+                laptop.PanelWidth < GuideLayout.PreferredPanel &&
+                laptop.PanelWidth >= GuideLayout.MinimumPanel &&
+                laptop.WindowWidth <= 1366 &&
+                small.PanelWidth == GuideLayout.MinimumPanel &&
+                small.DashboardWidth == 1000 && small.WindowWidth == 1280 &&
+                tiny.PanelWidth == GuideLayout.MinimumPanel &&
+                tiny.WindowWidth == 1024 && tiny.WindowLeft == 0,
+                $"1366: panel {laptop.PanelWidth:0} dashboard {laptop.DashboardWidth:0}; " +
+                $"1280: panel {small.PanelWidth:0} dashboard {small.DashboardWidth:0}; " +
+                $"1024: panel {tiny.PanelWidth:0} dashboard {tiny.DashboardWidth:0}");
+
+            // Monitor kedua dengan asal bukan nol, dan skala DPI: semua angka
+            // DIP, jadi area kerja 150 persen yang sudah dikonversi
+            // berperilaku persis sama.
+            var second = GuideLayout.PlanOpen(1120, 2600, new Rect(1920, 0, 1280, 680), false);
+            check("monitor kedua direncanakan dari area kerjanya sendiri",
+                second.WindowLeft >= 1920 && second.WindowLeft + second.WindowWidth <= 3200,
+                $"kiri {second.WindowLeft:0}, kanan {second.WindowLeft + second.WindowWidth:0}");
+
+            var maximized = GuideLayout.PlanOpen(1920, 0, big, maximized: true);
+            var maximizedClose = GuideLayout.PlanClose(1920, 0, maximized.WidenedBy,
+                maximized.LeftShift, big, maximized: true);
+            check("maximized: jendela tidak disentuh, dashboard masih jauh di atas minimum",
+                maximized.WindowWidth == 1920 && maximized.WidenedBy == 0 &&
+                maximized.DashboardWidth >= GuideLayout.DashboardMinimum &&
+                maximizedClose.Width == 1920,
+                $"panel {maximized.PanelWidth:0}, dashboard {maximized.DashboardWidth:0}");
+
+            check("durasi panduan sekelas animasi lain",
+                GuidePanelMotion.DurationMs >= 250 && GuidePanelMotion.DurationMs <= 300,
+                $"{GuidePanelMotion.DurationMs:0} ms, halaman {Motion.PageMs:0}, bahasa {Motion.LanguageMs:0}");
+
+            // Teksnya lengkap di kedua bahasa, dan langkahnya tidak
+            // kehilangan hal yang membuat orang macet sungguhan.
+            var guideKeys = new[] { "GuideButton", "GuideTitle", "GuideSubtitle",
+                    "GuideClose", "GuideWindowsNote", "GuideStuckTitle", "GuideStuckBody" }
+                .Concat(Enumerable.Range(1, 6).SelectMany(i =>
+                    new[] { $"GuideStep{i}Title", $"GuideStep{i}Body" })).ToList();
+            check("kunci panduan lengkap dan berisi di kedua bahasa",
+                guideKeys.All(k => Loc.Indonesian.TryGetValue(k, out var id) &&
+                                   Loc.English.TryGetValue(k, out var en) &&
+                                   id.Length > 2 && en.Length > 2 && id != en),
+                $"{guideKeys.Count} kunci");
+            check("panduan menyebut Percayai/Trust, SmartScreen, UAC, 5 detik, restart, 19 detik, dan Salin laporan/Copy report",
+                Loc.Indonesian["GuideStep1Body"].Contains("Percayai") &&
+                Loc.English["GuideStep1Body"].Contains("Trust") &&
+                Loc.Indonesian["GuideWindowsNote"].Contains("SmartScreen") &&
+                Loc.Indonesian["GuideWindowsNote"].Contains("UAC") &&
+                Loc.English["GuideWindowsNote"].Contains("Run anyway") &&
+                Loc.Indonesian["GuideStep3Body"].Contains("5 detik") &&
+                Loc.English["GuideStep3Body"].Contains("5 seconds") &&
+                Loc.Indonesian["GuideStep3Body"].Contains("Restart Windows") &&
+                Loc.Indonesian["GuideStep4Body"].Contains("19 detik") &&
+                Loc.English["GuideStep4Body"].Contains("19 seconds") &&
+                Loc.Indonesian["GuideStuckBody"].Contains("Salin laporan") &&
+                Loc.English["GuideStuckBody"].Contains("Copy report") &&
+                Loc.Indonesian["GuideSubtitle"].Contains("Sekali") &&
+                Loc.English["GuideSubtitle"].Contains("Once"));
+
+            // Animasinya sungguhan, di jendela yang tidak ditampilkan.
+            ThemeManager.Apply(GlassTheme.Gelap);
+            var settings = new Settings
+            {
+                WindowWidth = 1120, WindowHeight = 780, Language = "id", Theme = "gelap",
+            };
+            var viewModel = new MainViewModel(settings, demo: true, elevated: true);
+            viewModel.LoadDemo("awal");
+            var window = new MainWindow(viewModel, settings) { Left = 200, Top = 60 };
+            var root = (FrameworkElement)window.Content;
+            var guide = window.GuideMotion;
+            guide.WorkAreaOverride = big;
+            Layout(root, 1120, 780);
+
+            var guideButton = (Button)window.FindName("GuideButton");
+            var install = (Button)window.FindName("InstallDriverButton");
+            var panel = (FrameworkElement)window.FindName("GuidePanel");
+            var content = (FrameworkElement)window.FindName("GuideContent");
+            var buttonBox = Bounds(guideButton, root);
+            var installBox = Bounds(install, root);
+            var rightPanel = Bounds((FrameworkElement)window.FindName("RightPanel"), root);
+            check("tombol panduan tepat di bawah tombol driver, di dalam panelnya, dan bisa diklik",
+                buttonBox.Top >= installBox.Bottom && buttonBox.Bottom <= rightPanel.Bottom - 8 &&
+                guideButton.IsEnabled && guideButton.ActualHeight >= 28 &&
+                panel.Visibility == Visibility.Collapsed && guide.PanelColumnWidth == 0,
+                $"tombol {buttonBox.Top:0}..{buttonBox.Bottom:0}, panel berakhir {rightPanel.Bottom:0}");
+
+            // Tengah animasi: kolom dan jendela bergerak bersama, jadi
+            // dashboard tidak menyusut di frame mana pun, dan isinya
+            // menyusul di belakang tirainya.
+            guide.Open();
+            guide.SeekForDemo(0.5);
+            var midColumn = guide.PanelColumnWidth;
+            check("tengah membuka: kolom dan jendela bergerak bersama, isi menyusul",
+                midColumn > 100 && midColumn < guide.PanelTarget &&
+                Math.Abs(window.Width - midColumn - 1120) < 0.5 &&
+                content.Opacity > 0 && content.Opacity < 1 &&
+                panel.Visibility == Visibility.Visible,
+                $"kolom {midColumn:0}, jendela {window.Width:0}, opasitas {content.Opacity:0.00}");
+            guide.SeekForDemo(1);
+            Layout(root, window.Width, 780);
+            var panelBox = Bounds(panel, root);
+            var page = Bounds((FrameworkElement)window.FindName("PageScroll"), root);
+            var closeBox = Bounds((Button)window.FindName("CloseWindowButton"), root);
+            var pillBox = Bounds((FrameworkElement)window.FindName("LanguagePill"), root);
+            var guideScroll = (ScrollViewer)window.FindName("GuideScroll");
+            check("terbuka: panel setinggi isi jendela di ruang baru, dashboard dan caption di tempatnya",
+                guide.IsOpen && !guide.IsAnimating &&
+                Math.Abs(page.Width - 1120) < 1 &&
+                panelBox.Left >= page.Right - 1 && panelBox.Right <= window.Width - 12 &&
+                panelBox.Height > 690 && content.Opacity == 1 &&
+                closeBox.Right <= window.Width - 6 && closeBox.Right > window.Width - 20 &&
+                pillBox.Right > 1180 && pillBox.Left < closeBox.Left,
+                $"dashboard {page.Width:0}, panel {panelBox.Left:0}..{panelBox.Right:0} " +
+                $"tinggi {panelBox.Height:0}, jendela {window.Width:0}, " +
+                $"tutup {closeBox.Right:0}, gulir panduan {guideScroll.ScrollableHeight:0}");
+            check("panduan Indonesia muat tanpa gulir di ukuran normal",
+                guideScroll.ScrollableHeight <= 0.5,
+                $"gulir {guideScroll.ScrollableHeight:0}, viewport {guideScroll.ViewportHeight:0}");
+            check("dashboard tidak bisa diperas di bawah minimumnya selagi panduan terbuka",
+                window.MinWidth >= GuideLayout.DashboardMinimum + guide.PanelTarget - 0.5,
+                $"MinWidth {window.MinWidth:0}");
+            check("ukuran yang disimpan tidak memuat pelebaran panel",
+                guide.SettingsWidening == guide.PanelTarget);
+
+            // Bahasa berganti selagi terbuka: teks panel ikut, lebarnya tidak.
+            window.SwitchLanguage("en");
+            Layout(root, window.Width, 780);
+            var title = (TextBlock)window.FindName("GuideTitleEl");
+            check("ganti bahasa selagi panduan terbuka mengganti teksnya, bukan lebarnya",
+                title.Text == Loc.English["GuideTitle"] &&
+                ((TextBlock)window.FindName("GuideStep1TitleEl")).Text ==
+                    Loc.English["GuideStep1Title"] &&
+                Math.Abs(guide.PanelColumnWidth - guide.PanelTarget) < 0.5 &&
+                guideScroll.ScrollableHeight <= 0.5,
+                $"{title.Text}, gulir {guideScroll.ScrollableHeight:0}");
+            window.SwitchLanguage("id");
+            Layout(root, window.Width, 780);
+
+            // Klik cepat beruntun, dibalik dari tengah tiap kali. Dua keadaan
+            // akhir yang sama persis adalah janjinya; lebar setengah atau
+            // panel ganda tidak boleh pernah tertinggal.
+            guide.Close();
+            guide.SeekForDemo(0.4);
+            guide.Toggle();
+            guide.SeekForDemo(0.6);
+            guide.Toggle();
+            guide.SeekForDemo(0.3);
+            guide.Toggle();
+            guide.FinishNow();
+            check("klik beruntun dari tengah animasi mendarat terbuka penuh, satu panel",
+                guide.IsOpen && !guide.IsAnimating &&
+                Math.Abs(guide.PanelColumnWidth - guide.PanelTarget) < 0.5 &&
+                Math.Abs(window.Width - (1120 + guide.PanelTarget)) < 0.5 &&
+                window.Left == 200 && content.Opacity == 1 &&
+                panel.Visibility == Visibility.Visible,
+                $"kolom {guide.PanelColumnWidth:0}, jendela {window.Width:0} di {window.Left:0}");
+            guide.Toggle();
+            guide.SeekForDemo(0.5);
+            guide.Toggle();
+            guide.SeekForDemo(0.5);
+            guide.Toggle();
+            guide.FinishNow();
+            check("dan mendarat tertutup persis di ukuran dan tempat semula",
+                !guide.IsOpen && !guide.IsAnimating && guide.PanelColumnWidth == 0 &&
+                window.Width == 1120 && window.Left == 200 &&
+                panel.Visibility == Visibility.Collapsed &&
+                window.MinWidth == GuideLayout.DashboardMinimum &&
+                guide.SettingsWidening == 0,
+                $"jendela {window.Width:0} di {window.Left:0}");
+
+            // Reduced motion: seketika dua arahnya, tanpa keadaan tengah.
+            Motion.ReducedOverride = true;
+            try
+            {
+                guide.Open();
+                var openNow = guide.IsOpen && !guide.IsAnimating &&
+                    Math.Abs(guide.PanelColumnWidth - guide.PanelTarget) < 0.5 &&
+                    content.Opacity == 1;
+                guide.Close();
+                check("reduced motion: panduan membuka dan menutup seketika",
+                    openNow && !guide.IsOpen && !guide.IsAnimating &&
+                    guide.PanelColumnWidth == 0 && window.Width == 1120);
+            }
+            finally { Motion.ReducedOverride = null; }
+
+            // Kotak log yang diminta user dibesarkan 2026-12-21: dari 68
+            // (dua-tiga baris, sering satu-dua kalau barisnya membungkus)
+            // jadi 100. Yang dijaga di sini dua-duanya, tingginya dan
+            // berapa baris utuh yang benar-benar muat, supaya penghematan
+            // ruang berikutnya tidak diam-diam mengambilnya kembali.
+            Layout(root, 1120, 780);
+            var logList = (ListBox)window.FindName("LogList");
+            var firstLog = logList.ItemContainerGenerator.ContainerFromIndex(0) as FrameworkElement;
+            var lineHeight = firstLog?.ActualHeight ?? 0;
+            check("kotak log menampung paling sedikit empat baris utuh di ukuran normal",
+                logList.ActualHeight >= 100 && lineHeight > 0 &&
+                logList.ActualHeight / lineHeight >= 4 &&
+                ((ScrollViewer)window.FindName("PageScroll")).ScrollableHeight <= 0.5,
+                $"log {logList.ActualHeight:0}, baris {lineHeight:0.0}, muat {logList.ActualHeight / Math.Max(1, lineHeight):0.0} baris");
+
+            // Jendela pendek: langkahnya yang bergulir, kepalanya tetap.
+            guide.Open(animate: false);
+            Layout(root, window.Width, 620);
+            check("jendela pendek: langkah panduan bergulir, tombol tutupnya tetap terlihat",
+                guideScroll.ScrollableHeight > 0 &&
+                Bounds((Button)window.FindName("GuideCloseButton"), root).Top < 140,
+                $"gulir {guideScroll.ScrollableHeight:0}");
+            guide.Close(animate: false);
+            window.Close();
+        }
+        catch (Exception ex)
+        {
+            check("panel panduan terukur", false, $"{ex.GetType().Name}: {ex.Message}");
         }
     }
 

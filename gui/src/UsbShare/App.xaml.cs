@@ -58,6 +58,20 @@ public partial class App : Application
         // Bahasa dan tema bisa ditimpa dari baris perintah, terutama supaya
         // demo bisa dibuka dalam kombinasi tertentu.
         if (Value(args, "--lang=") is { } language) settings.Language = language;
+        // Demo saja: ukuran dan tempat yang pasti untuk tangkapan jendela
+        // sungguhan, supaya frame tengah animasi bisa dibandingkan dan
+        // tepi kanan layar bisa difoto tanpa menyeret jendela user. Demo
+        // tidak pernah menyimpan pengaturan, jadi ini tidak meninggalkan
+        // ukuran buatan di pengaturan sungguhan.
+        if (demo && Value(args, "--width=") is { } widthText &&
+            double.TryParse(widthText, out var demoWidth))
+        {
+            settings.WindowWidth = demoWidth;
+            settings.Maximized = false;
+        }
+        if (demo && Value(args, "--height=") is { } heightText &&
+            double.TryParse(heightText, out var demoHeight))
+            settings.WindowHeight = demoHeight;
         var loc = new Loc();
         loc.SetLanguage(settings.Language);
 
@@ -90,6 +104,17 @@ public partial class App : Application
         var viewModel = new MainViewModel(settings, demo, elevated || demo);
         if (demo) viewModel.LoadDemo(Value(args, "--state="));
         var window = new MainWindow(viewModel, settings) { DemoMotion = demo ? Value(args, "--motion=") : null };
+        if (demo && Value(args, "--pos=") is { } pos)
+        {
+            var parts = pos.Split(',');
+            if (parts.Length == 2 && double.TryParse(parts[0], out var x) &&
+                double.TryParse(parts[1], out var y))
+            {
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = x;
+                window.Top = y;
+            }
+        }
         window.Show();
         // Hanya untuk memeriksa dialognya di layar sungguhan tanpa klik.
         if (Has(args, "--about")) window.ShowAbout();

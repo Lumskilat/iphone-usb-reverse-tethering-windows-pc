@@ -188,7 +188,19 @@
                  scrollbar-nya menimpa kaca. MinHeight Grid di bawah adalah
                  tinggi isi yang jujur; Height mengikuti viewport supaya
                  grafik ikut tumbuh di jendela besar. -->
-            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto"
+            <!-- Dua kolom di bawah title bar: dashboard berbintang, panel
+                 panduan selebar nol sampai diminta. Title bar sengaja di luar
+                 grid ini, jadi pil bahasa dan tombol caption selalu selebar
+                 jendela yang baru tanpa kode khusus. GuidePanel.cs yang
+                 menggerakkan kolom kedua dan lebar jendela di frame yang
+                 sama, jadi dashboard tidak menyusut membayar ruang panel. -->
+            <Grid x:Name="BodyGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="GuideColumn" Width="0" />
+                </Grid.ColumnDefinitions>
+
+            <ScrollViewer x:Name="PageScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Focusable="False">
             <Grid x:Name="ContentGrid" Margin="18,0,18,0" MinHeight="712"
@@ -203,7 +215,7 @@
                 <!-- Keadaan besar. Ini aplikasi status, jadi satu pertanyaan
                      harus terjawab dari seberang meja: internetnya jalan
                      atau tidak. -->
-                <Border Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="22,16" Margin="0,2,0,0">
+                <Border Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="22,10" Margin="0,2,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -253,7 +265,7 @@
                      1.0.1 karena kolom kanan tidak pernah muat bertiga, dan
                      pemilih bahasa/tema yang dobel dibuang: dua-duanya sudah
                      ada di title bar, selalu terlihat. -->
-                <Grid Grid.Row="1" Margin="0,10">
+                <Grid Grid.Row="1" Margin="0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="12" />
@@ -475,7 +487,7 @@
                                  nilai yang belum ada tampil redup miring
                                  supaya "belum muncul" terbaca sebagai
                                  keadaan, bukan sebagai data. -->
-                            <Grid x:Name="DetailPhone" Margin="0,9,0,0">
+                            <Grid x:Name="DetailPhone" Margin="0,6,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -501,7 +513,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailAdapter" Margin="0,5.5,0,0">
+                            <Grid x:Name="DetailAdapter" Margin="0,3.5,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -527,7 +539,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailPhoneIp" Margin="0,5.5,0,0">
+                            <Grid x:Name="DetailPhoneIp" Margin="0,3.5,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -553,7 +565,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailUplink" Margin="0,5.5,0,0">
+                            <Grid x:Name="DetailUplink" Margin="0,3.5,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -579,7 +591,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailDuration" Margin="0,5.5,0,0">
+                            <Grid x:Name="DetailDuration" Margin="0,3.5,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -606,14 +618,14 @@
                                 </TextBlock>
                             </Grid>
 
-                            <Border Height="1" Margin="0,9" Background="{DynamicResource DividerBrush}" />
+                            <Border Height="1" Margin="0,5" Background="{DynamicResource DividerBrush}" />
 
                             <TextBlock Text="{Binding L[SectionSetup]}"
                                        Style="{StaticResource SectionTitle}" />
-                            <ItemsControl ItemsSource="{Binding SetupItems}" Margin="0,7,0,0">
+                            <ItemsControl ItemsSource="{Binding SetupItems}" Margin="0,6,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Margin="0,2">
+                                        <Grid Margin="0,1">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="26" />
                                                 <ColumnDefinition Width="*" />
@@ -689,7 +701,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock x:Name="SetupSummaryEl" Text="{Binding SetupSummary}" FontSize="12.5"
-                                       Margin="0,9,0,0"
+                                       Margin="0,5,0,0"
                                        Foreground="{DynamicResource MutedBrush}"
                                        TextWrapping="Wrap" />
                             <!-- Dua tombol driver sebanding dalam kolomnya sendiri,
@@ -697,7 +709,7 @@
                                  dan keadaan sesi: keduanya mati selama sesi
                                  jalan, dan uninstall mati kalau driver-nya
                                  memang belum ada. -->
-                            <Grid Margin="0,10,0,0">
+                            <Grid Margin="0,6,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="8" />
@@ -716,6 +728,31 @@
                                         IsEnabled="{Binding CanUninstallDriver}"
                                         Command="{Binding UninstallDriverCommand}" />
                             </Grid>
+                            <!-- Pintu panduan, tepat di bawah dua tombol yang
+                                 dia jelaskan. Selalu bisa diklik, juga selama
+                                 sesi jalan dan sebelum iPhone dicolok, karena
+                                 justru saat tombol driver mati orang paling
+                                 butuh tahu kenapa. Tingginya diambil dari
+                                 daftar log dan jarak panel ini, bukan dari
+                                 jendelanya, dan self-test menjaga ukuran
+                                 normal tetap tanpa gulir. -->
+                            <Button x:Name="GuideButton" Margin="0,6,0,0"
+                                    Style="{StaticResource GhostButton}"
+                                    Padding="10,5" FontSize="12.5"
+                                    Click="OnGuideToggle"
+                                    ToolTip="{Binding L[GuideSubtitle]}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE897;" Style="{StaticResource IconGlyph}"
+                                               FontSize="12" Margin="0,1,8,0"
+                                               Foreground="{DynamicResource AccentSolidBrush}" />
+                                    <TextBlock Text="{Binding L[GuideButton]}"
+                                               FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="GuideChevron" Text="&#xE76C;"
+                                               Style="{StaticResource IconGlyph}"
+                                               FontSize="10" Margin="8,1,0,0"
+                                               Foreground="{DynamicResource MutedBrush}" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -725,7 +762,7 @@
                      punya kolom sendiri dan tombolnya WrapPanel, karena
                      tujuh tombol Indonesia tidak muat sebaris di lebar
                      minimum dan dulu mereka berjalan ke atas judulnya. -->
-                <Border Grid.Row="2" Style="{StaticResource GlassPanel}" Padding="18,10,18,10" Margin="0,0,0,8">
+                <Border Grid.Row="2" Style="{StaticResource GlassPanel}" Padding="18,8,18,8" Margin="0,0,0,6">
                     <DockPanel>
                         <Grid DockPanel.Dock="Top">
                             <Grid.ColumnDefinitions>
@@ -760,11 +797,11 @@
                             </WrapPanel>
                         </Grid>
 
-                        <Border Margin="0,8,0,0" CornerRadius="13" Padding="6,5,2,5"
+                        <Border Margin="0,6,0,0" CornerRadius="13" Padding="6,5,2,5"
                                 Visibility="{Binding LogBodyVisibility}"
                                 Background="{DynamicResource GlassInsetBrush}"
                                 BorderBrush="{DynamicResource GlassInsetBorderBrush}" BorderThickness="1">
-                            <ListBox x:Name="LogList" Height="68" ItemsSource="{Binding LogEntries}"
+                            <ListBox x:Name="LogList" Height="100" ItemsSource="{Binding LogEntries}"
                                      ItemContainerStyle="{StaticResource LogItem}"
                                      Background="Transparent" BorderThickness="0"
                                      Foreground="{DynamicResource TextBrush}"
@@ -839,12 +876,16 @@
                      nama penulis aslinya tidak boleh hanya ada di balik klik:
                      inti tekniknya kerja dia, dan jendelanya menyebut itu
                      tanpa diminta. Tingginya diambil dari daftar log (80
-                     jadi 68, tetap empat baris lebih) dan padding panel log,
+                     jadi 68; 2026-12-21 user
+                     meminta kotak log-nya dibesarkan lagi karena cuma satu-dua
+                     baris yang kelihatan, jadi sekarang 100 dan ruangnya diambil
+                     dari jarak panel status, panel kanan, dan kaki, bukan dari
+                     tinggi jendela) dan padding panel log,
                      bukan dari panel kanan, yang ringkasan setup belum
                      lengkapnya memang sudah mepet sebelum baris ini ada,
                      dan self-test menjaga ukuran normal tetap tanpa gulir
                      dengan baris ini terpasang. -->
-                <Grid x:Name="CreditFooter" Grid.Row="3" Margin="4,0,2,9">
+                <Grid x:Name="CreditFooter" Grid.Row="3" Margin="4,0,2,6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -863,6 +904,262 @@
                 </Grid>
             </Grid>
             </ScrollViewer>
+
+            <!-- Panel panduan setinggi isi jendela. Dia rata kiri dan
+                 dipasang selebar tujuan akhirnya sejak frame pertama, jadi
+                 jendela yang melebar membuka tirainya dan teksnya tidak
+                 membungkus ulang tiap frame. Kepalanya tetap, langkahnya yang
+                 bergulir di jendela pendek, karena tombol tutup yang ikut
+                 tergulir hilang adalah cara tercepat membuat panel terasa
+                 menjebak. -->
+            <Border x:Name="GuidePanel" Grid.Column="1" Visibility="Collapsed"
+                    HorizontalAlignment="Left" Width="374"
+                    Margin="0,2,0,14" Padding="20,14,10,14"
+                    Style="{StaticResource GlassPanel}">
+                <Grid x:Name="GuideContent" Opacity="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,8,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="GuideTitleEl" Grid.Column="0"
+                                       Text="{Binding L[GuideTitle]}"
+                                       FontSize="16.5" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button x:Name="GuideCloseButton" Grid.Column="1"
+                                    Style="{StaticResource CaptionButton}"
+                                    Width="32" Height="32" Content="&#xE8BB;"
+                                    Margin="8,0,0,0" VerticalAlignment="Top"
+                                    Click="OnGuideClose"
+                                    ToolTip="{Binding L[GuideClose]}" />
+                        </Grid>
+                        <TextBlock Text="{Binding L[GuideSubtitle]}" Margin="0,5,0,0"
+                                   FontSize="12.5" LineHeight="16.5" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource MutedBrush}" />
+                        <Border Height="1" Margin="0,10,0,0"
+                                Background="{DynamicResource DividerBrush}" />
+                    </StackPanel>
+
+                    <ScrollViewer x:Name="GuideScroll" Grid.Row="1" Margin="0,11,0,0"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False">
+                        <StackPanel x:Name="GuideSteps" Margin="0,0,8,2">
+                                <Grid Margin="0,0,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Column="0" Grid.RowSpan="2" Width="22" Height="22"
+                                            CornerRadius="11" VerticalAlignment="Top"
+                                            HorizontalAlignment="Left" Margin="0,1,0,0"
+                                            Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="1" FontSize="11.5" FontWeight="Bold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="GuideStep1TitleEl"
+                                                   Text="{Binding L[GuideStep1Title]}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[GuideStep1Body]}"
+                                                   Margin="0,2,0,0" FontSize="12.5" LineHeight="16.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,9,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Column="0" Grid.RowSpan="2" Width="22" Height="22"
+                                            CornerRadius="11" VerticalAlignment="Top"
+                                            HorizontalAlignment="Left" Margin="0,1,0,0"
+                                            Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="2" FontSize="11.5" FontWeight="Bold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="GuideStep2TitleEl"
+                                                   Text="{Binding L[GuideStep2Title]}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[GuideStep2Body]}"
+                                                   Margin="0,2,0,0" FontSize="12.5" LineHeight="16.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Grid.Row="1" Margin="0,8,0,0"
+                                            CornerRadius="11" Padding="10,7"
+                                            Background="{DynamicResource GlassInsetBrush}"
+                                            BorderBrush="{DynamicResource GlassInsetBorderBrush}"
+                                            BorderThickness="1">
+                                        <TextBlock Text="{Binding L[GuideWindowsNote]}"
+                                                   FontSize="11.5" LineHeight="15.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </Border>
+                                </Grid>
+                                <Grid Margin="0,9,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Column="0" Grid.RowSpan="2" Width="22" Height="22"
+                                            CornerRadius="11" VerticalAlignment="Top"
+                                            HorizontalAlignment="Left" Margin="0,1,0,0"
+                                            Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="3" FontSize="11.5" FontWeight="Bold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="GuideStep3TitleEl"
+                                                   Text="{Binding L[GuideStep3Title]}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[GuideStep3Body]}"
+                                                   Margin="0,2,0,0" FontSize="12.5" LineHeight="16.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,9,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Column="0" Grid.RowSpan="2" Width="22" Height="22"
+                                            CornerRadius="11" VerticalAlignment="Top"
+                                            HorizontalAlignment="Left" Margin="0,1,0,0"
+                                            Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="4" FontSize="11.5" FontWeight="Bold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="GuideStep4TitleEl"
+                                                   Text="{Binding L[GuideStep4Title]}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[GuideStep4Body]}"
+                                                   Margin="0,2,0,0" FontSize="12.5" LineHeight="16.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,9,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Column="0" Grid.RowSpan="2" Width="22" Height="22"
+                                            CornerRadius="11" VerticalAlignment="Top"
+                                            HorizontalAlignment="Left" Margin="0,1,0,0"
+                                            Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="5" FontSize="11.5" FontWeight="Bold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="GuideStep5TitleEl"
+                                                   Text="{Binding L[GuideStep5Title]}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[GuideStep5Body]}"
+                                                   Margin="0,2,0,0" FontSize="12.5" LineHeight="16.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,9,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Column="0" Grid.RowSpan="2" Width="22" Height="22"
+                                            CornerRadius="11" VerticalAlignment="Top"
+                                            HorizontalAlignment="Left" Margin="0,1,0,0"
+                                            Background="{DynamicResource AccentBrush}">
+                                        <TextBlock Text="6" FontSize="11.5" FontWeight="Bold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="GuideStep6TitleEl"
+                                                   Text="{Binding L[GuideStep6Title]}"
+                                                   FontSize="13" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[GuideStep6Body]}"
+                                                   Margin="0,2,0,0" FontSize="12.5" LineHeight="16.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Margin="0,13,0,0" CornerRadius="13" Padding="12,9"
+                                        Background="{DynamicResource GlassInsetBrush}"
+                                        BorderBrush="{DynamicResource GlassInsetBorderBrush}"
+                                        BorderThickness="1">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE7BA;" Style="{StaticResource IconGlyph}"
+                                                       FontSize="12" Margin="0,1,8,0"
+                                                       Foreground="{DynamicResource AccentSolidBrush}" />
+                                            <TextBlock Text="{Binding L[GuideStuckTitle]}"
+                                                       FontSize="13" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding L[GuideStuckBody]}"
+                                                   Margin="0,4,0,0" FontSize="12.5" LineHeight="16.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+            </Grid>
         </DockPanel>
     </Grid>
 </Window>

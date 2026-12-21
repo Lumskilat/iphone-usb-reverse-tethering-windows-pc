@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly LanguageTransition _language;
     private readonly SlidingPill _languagePill;
     private readonly WindowMotion _windowMotion;
+    private readonly GuidePanelMotion _guide;
     private string _languageTarget;
 
     /// <summary>Demo saja: bekukan satu transisi di tengah untuk tangkapan
@@ -40,7 +41,15 @@ public partial class MainWindow : Window
         // labelnya ikut berganti, dan seluruh halaman. Pil bahasa dan tombol
         // jendela tidak, karena pil-nya sedang bergeser dan tombol tutup
         // yang memudar terbaca seperti jendelanya mau pergi.
-        _language = new LanguageTransition(new FrameworkElement[] { TitleLeft, ThemeButton, PageScroll });
+        // Panel panduan ikut memudar dari luar, bukan isinya: opasitas isi
+        // panel milik animasi buka-tutupnya, dan dua animasi yang menulis
+        // properti yang sama akan saling menimpa di tengah jalan. Opasitas
+        // induk dan anak dikalikan WPF, jadi ganti bahasa selagi panel
+        // sedang membuka tetap benar di keduanya.
+        _language = new LanguageTransition(
+            new FrameworkElement[] { TitleLeft, ThemeButton, PageScroll, GuidePanel });
+        _guide = new GuidePanelMotion(this, GuideColumn, GuidePanel, GuideContent,
+            open => GuideChevron.Text = open ? "\uE76B" : "\uE76C");
         _languagePill = new SlidingPill(LangThumb, new FrameworkElement[] { LangIdButton, LangEnButton });
         _languagePill.MoveTo(_languageTarget == "en" ? 1 : 0, animate: false);
         _windowMotion = new WindowMotion(this, Root, WindowContent);
@@ -186,6 +195,12 @@ public partial class MainWindow : Window
     }
 
     // Untuk self-test.
+    private void OnGuideToggle(object sender, RoutedEventArgs e) => _guide.Toggle();
+
+    private void OnGuideClose(object sender, RoutedEventArgs e) => _guide.Close();
+
+    internal GuidePanelMotion GuideMotion => _guide;
+
     internal LanguageTransition LanguageMotion => _language;
     internal SlidingPill PillMotion => _languagePill;
 
@@ -203,6 +218,10 @@ public partial class MainWindow : Window
                 SwitchLanguage(_languageTarget == "en" ? "id" : "en");
                 _language.SeekForDemo(t);
                 _languagePill.SeekForDemo(t);
+                break;
+            case "guide":
+                _guide.Open();
+                _guide.SeekForDemo(t);
                 break;
             case "close" or "minimize" or "restore":
                 _windowMotion.DemoFreeze(kind, t);
@@ -234,7 +253,12 @@ public partial class MainWindow : Window
         var bounds = _settings.Maximized ? RestoreBounds : new Rect(Left, Top, Width, Height);
         if (bounds.Width > 200 && bounds.Height > 200)
         {
-            _settings.WindowWidth = bounds.Width;
+            // Pelebaran panel panduan bukan pilihan ukuran user. Tanpa ini
+            // jendela yang ditutup selagi panduan terbuka membuka lagi
+            // selebar dashboard plus panel yang sudah tidak ada, dan tiap
+            // buka-tutup membuatnya makin lebar.
+            _settings.WindowWidth = Math.Max(GuideLayout.DashboardMinimum,
+                bounds.Width - _guide.SettingsWidening);
             _settings.WindowHeight = bounds.Height;
         }
         _settings.Save();
