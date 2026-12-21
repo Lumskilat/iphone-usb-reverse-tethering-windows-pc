@@ -1,15 +1,17 @@
 # One-time setup for iPhone USB reverse tethering on Windows. Run once, as admin, with the iPhone plugged in.
 # Everything it changes is listed in README.md and reverted by Uninstall.ps1.
 #
-#   1. pyusb for the current Python
+#   1. pyusb for the current Python (skipped with -Native: the GUI carries the mode tool itself)
 #   2. libusb-win32 1.4.0.2 (downloaded from the GitHub release, SHA-256 verified): filter driver on the
 #      iPhone composite device only, libusb0.dll next to the scripts, libusb0.sys into System32\drivers
 #   3. usbccgp: CDC enumeration on (EnumeratorClass), safe configuration index, Apple's lower filter detached
 #   4. verification: GET_MODE through the filter must answer 3:3:3:0
 
+param([switch]$Native)
 $ErrorActionPreference = 'Stop'
+$script:Failed = $false
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    Start-Process powershell.exe -Verb RunAs -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" + $(if ($Native) { ' -Native' } else { '' }))
     exit
 }
 
@@ -22,8 +24,31 @@ $Arch   = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64
 function Step($n) { Write-Host "`n== $n" -ForegroundColor Cyan }
 function Ok($m)   { Write-Host "   $m" -ForegroundColor Green }
 function Info($m) { Write-Host "   $m" }
+# The GUI's built-in mode tool. USBSHARE_EXE is the running GUI, so a dist build verifies
+# with itself rather than with a stale copy in the project folder. WinExe again, so the
+# output is redirected to a file and the exit code read from the process object.
+function Invoke-NativeMode([string[]]$argv) {
+    $exe = $null
+    foreach ($c in @($env:USBSHARE_EXE, (Join-Path $PSScriptRoot 'USBShare.exe'))) {
+        if ($c -and (Test-Path -LiteralPath $c)) { $exe = $c; break }
+    }
+    if (-not $exe) { throw 'USBShare.exe not found, so -Native has no mode tool. Put it next to Setup.ps1, or run Setup without -Native to use Python.' }
+    $tag = [guid]::NewGuid().ToString('N')
+    $o = Join-Path $env:TEMP "usbshare-setup-$tag.out"; $e = Join-Path $env:TEMP "usbshare-setup-$tag.err"
+    try {
+        $dll = Join-Path $PSScriptRoot 'libusb0.dll'
+        $p = Start-Process -FilePath $exe -ArgumentList (@('--iphone-mode') + $argv + @("--dll=`"$dll`"")) `
+            -Wait -PassThru -NoNewWindow -RedirectStandardOutput $o -RedirectStandardError $e
+        $out = @(); foreach ($f in $o, $e) { if (Test-Path $f) { $out += @(Get-Content $f | Where-Object { "$_".Trim() }) } }
+        return @{ rc = $p.ExitCode; out = $out }
+    } finally { Remove-Item $o, $e -Force -ErrorAction SilentlyContinue }
+}
 
 try {
+    if ($Native) {
+        Step 'Mode tool (built in, no Python)'
+        Ok 'USBShare.exe carries the libusb mode tool; Python and pyusb are not installed'
+    } else {
     Step 'Python + pyusb'
     $py = Get-Command python -ErrorAction SilentlyContinue
     if (-not $py) { throw 'python not found on PATH. Install Python 3 (python.org) and tick "Add to PATH".' }
@@ -31,6 +56,7 @@ try {
     $null = & python -c 'import usb.core' 2>&1
     if ($LASTEXITCODE -ne 0) { Info 'installing pyusb...'; & python -m pip install --quiet pyusb; if ($LASTEXITCODE -ne 0) { throw 'pip install pyusb failed' } }
     Ok 'pyusb available'
+    }
 
     Step 'libusb-win32 1.4.0.2'
     $exe = Join-Path $Tools "bin\$Arch\install-filter.exe"
@@ -93,15 +119,19 @@ try {
 
     Step 'verification'
     Start-Sleep 3
-    $out = & python (Join-Path $PSScriptRoot 'iphone_mode.py') get 2>&1
+    if ($Native) { $r = Invoke-NativeMode @('get'); $out = $r.out; $rc = $r.rc }
+    else { $out = & python (Join-Path $PSScriptRoot 'iphone_mode.py') get 2>&1; $rc = $LASTEXITCODE }
     Info ($out -join ' | ')
-    if ($LASTEXITCODE -ne 0) { throw 'the mode tool cannot reach the phone through the filter yet - unplug/replug and run: USB-Share.ps1 status' }
+    if ($rc -ne 0) { throw 'the mode tool cannot reach the phone through the filter yet - unplug/replug and run: USB-Share.ps1 status' }
     Ok 'phone reachable through the filter'
     Write-Host ''
     Write-Host '  Setup complete. Double-click "USB Share.cmd" to start sharing.' -ForegroundColor Green
 }
 catch {
     Write-Host ''
+    $script:Failed = $true
     Write-Host "  SETUP FAILED: $($_.Exception.Message)" -ForegroundColor Red
 }
 if (-not [Console]::IsInputRedirected) { Write-Host ''; Write-Host 'Press any key to close...'; $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown') }
+# The GUI branches on this. Before, a failed Setup still exited 0.
+exit $(if ($script:Failed) { 1 } else { 0 })

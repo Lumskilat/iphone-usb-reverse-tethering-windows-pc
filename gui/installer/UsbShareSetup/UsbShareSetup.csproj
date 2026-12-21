@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>USBShare-Setup</AssemblyName>
+    <RootNamespace>UsbShareSetup</RootNamespace>
+
+    <!-- Manifest asInvoker, sama alasannya dengan aplikasi: Program yang
+         meminta elevasi, hanya untuk memasang dan mencopot sungguhan.
+         Self-test, demo, dan pembuatan payload tidak boleh memunculkan UAC
+         di script build. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- Versi datang dari script build, yang membacanya dari payload.json.
+         Nilai di sini cuma cadangan untuk build dev tanpa payload. -->
+    <SetupVersion Condition="'$(SetupVersion)' == ''">1.5.0</SetupVersion>
+    <AssemblyTitle>USB Share Setup</AssemblyTitle>
+    <Product>USB Share</Product>
+    <Company>Lumskilat</Company>
+    <Copyright>MIT License. Copyright (c) 2026 Baksa (0xbaksa). Copyright (c) 2026 Lumskilat (modifications)</Copyright>
+    <Description>Pemasang USB Share: internet PC dibagi ke iPhone lewat kabel USB</Description>
+    <Version>$(SetupVersion)</Version>
+    <FileVersion>$(SetupVersion).0</FileVersion>
+    <ApplicationIcon>..\..\src\UsbShare\Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- Satu kit dengan aplikasinya, secara harfiah. Tema glass, bentuk kontrol,
+       akrilik DWM, gerakan, kredit, dan kamus bahasa aplikasi ditautkan dari project
+       aplikasi, bukan disalin, supaya perbaikan di sana (misalnya frame DWM
+       dari bawah saja, yang pernah jadi bug tombol caption dobel) tidak bisa
+       ketinggalan di sini, dan teks kreditnya tidak pernah punya versi kedua. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\UsbShare\GlassBackdrop.cs" Link="Shared\GlassBackdrop.cs" />
+    <Compile Include="..\..\src\UsbShare\Motion.cs" Link="Shared\Motion.cs" />
+    <Compile Include="..\..\src\UsbShare\ThemeManager.cs" Link="Shared\ThemeManager.cs" />
+    <Compile Include="..\..\src\UsbShare\Core\Credits.cs" Link="Shared\Credits.cs" />
+    <Compile Include="..\..\src\UsbShare\Core\Elevation.cs" Link="Shared\Elevation.cs" />
+    <Compile Include="..\..\src\UsbShare\Core\Loc.cs" Link="Shared\Loc.cs" />
+    <Page Include="..\..\src\UsbShare\Styles.xaml" Link="Styles.xaml" />
+    <Page Include="..\..\src\UsbShare\Themes\GlassDark.xaml" Link="Themes\GlassDark.xaml" />
+    <Page Include="..\..\src\UsbShare\Themes\GlassLight.xaml" Link="Themes\GlassLight.xaml" />
+    <Resource Include="..\..\src\UsbShare\Assets\app.png" Link="Assets\app.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Halaman lisensi membaca file ini. Salinan yang dipasang datang dari
+         payload dan hash-nya diperiksa sendiri; yang ini ada supaya build dev
+         dan mode demo tetap menampilkan teks yang sama persis. -->
+    <EmbeddedResource Include="..\..\..\LICENSE" LogicalName="UsbShareSetup.LICENSE" />
+  </ItemGroup>
+
+  <!-- Payload hanya untuk publish rilis:
+         dotnet publish ... -p:UsbSharePayload=<payload-delta.zip>
+       Isinya bukan zip payload penuh. Aplikasi dan setup sama-sama WPF
+       mandiri, jadi runtime .NET di dalam keduanya identik byte demi byte;
+       membawa payload penuh berarti membawa runtime itu dua kali dan setup
+       jadi sekitar 120 MB. Delta-nya hanya memuat bagian USBShare.exe yang
+       tidak ada di setup ini (apphost, USBShare.dll, manifest bundle) plus
+       tiga file pendamping, dan menyebut sisa segmennya sebagai entri bundle
+       setup sendiri. Saat memasang, exe-nya dirakit ulang lalu SHA-256-nya
+       dicocokkan dengan payload.json, jadi yang terpasang terbukti byte yang
+       sama dengan yang diuji script build, bukan kira-kira sama. -->
+  <ItemGroup Condition="'$(UsbSharePayload)' != ''">
+    <EmbeddedResource Include="$(UsbSharePayload)" LogicalName="UsbShareSetup.payload.zip" />
+  </ItemGroup>
+
+</Project>

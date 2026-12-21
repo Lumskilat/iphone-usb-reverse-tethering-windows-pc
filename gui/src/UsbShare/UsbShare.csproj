@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Exe-nya USBShare.exe, walau namespace dan foldernya UsbShare. -->
+    <AssemblyName>USBShare</AssemblyName>
+    <RootNamespace>UsbShare</RootNamespace>
+
+    <!-- Manifest asInvoker: elevasi diminta App.xaml.cs sendiri, supaya
+         mode selftest, screenshot, dan demo tidak ikut memunculkan UAC. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <AssemblyTitle>USB Share</AssemblyTitle>
+    <Product>USB Share</Product>
+    <Company>Lumskilat</Company>
+    <!-- Publisher-nya Lumskilat karena ini fork-nya, tapi Copyright di
+         Properties .exe menyebut kedua baris LICENSE apa adanya. Baris
+         penulis asli tidak diubah walau namanya sekarang 0xaander; lihat
+         Core/Credits.cs dan dialog Tentang untuk keterangannya. -->
+    <Copyright>MIT License. Copyright (c) 2026 Baksa (0xbaksa). Copyright (c) 2026 Lumskilat (modifications)</Copyright>
+    <Description>GUI untuk reverse tethering iPhone lewat USB (watchdog, statistik, dan log di atas USB-Share.ps1)</Description>
+    <Version>1.5.0</Version>
+    <FileVersion>1.5.0.0</FileVersion>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- Titik masuknya Program.Main, bukan Main hasil generate App.xaml.
+       Main hasil generate memuat WPF dan kamus XAML sebelum membaca
+       argumen, dan helper iphone-mode membayar untuk jendela yang tidak
+       pernah dia buka. App.xaml karena itu Page biasa:
+       InitializeComponent-nya tetap ada, dipanggil Program saat memang
+       ada jendela yang mau ditampilkan. -->
+  <PropertyGroup>
+    <StartupObject>UsbShare.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Tanpa baris ini PNG-nya tidak masuk ke .exe dan ikon di title bar
+         kosong diam-diam, tanpa error. -->
+    <Resource Include="Assets\app.png" />
+  </ItemGroup>
+
+  <!-- Tidak ada paket NuGet sama sekali. SQLite dari kit dibuang karena
+       aplikasi ini tidak menyimpan data, dan grafiknya digambar sendiri. -->
+
+
+  <!-- Engine bawaan, hanya untuk portable dan setup:
+         dotnet publish ... -p:UsbShareBundleEngine=true
+       Build dev sengaja tidak membawanya, jadi dia tetap menjalankan script
+       di folder project dan editan langsung terasa. Yang dibawa seperlunya
+       saja. Tweak.ps1 ditinggal karena dia khusus PC ini (adapter Realtek
+       bernama Ethernet, power plan), iphone_mode.py ditinggal karena helper
+       native sudah di dalam .exe, dan dari libusb-win32 11,7 MB hanya paket
+       driver amd64 yang benar-benar disentuh Setup.ps1 dan Uninstall.ps1 yang
+       ikut, tanpa PDB, contoh, x86, dan arm64. Lisensi, penulis, dan source
+       resmi libusb-win32 ikut karena driver-nya GPL. -->
+  <ItemGroup Condition="'$(UsbShareBundleEngine)' == 'true'">
+    <EmbeddedResource Include="../../../USB-Share.ps1" LogicalName="UsbShare.Engine/USB-Share.ps1" />
+    <EmbeddedResource Include="../../../Setup.ps1" LogicalName="UsbShare.Engine/Setup.ps1" />
+    <EmbeddedResource Include="../../../Uninstall.ps1" LogicalName="UsbShare.Engine/Uninstall.ps1" />
+    <EmbeddedResource Include="../../../libusb0.dll" LogicalName="UsbShare.Engine/libusb0.dll" />
+    <EmbeddedResource Include="../../../LICENSE" LogicalName="UsbShare.Engine/LICENSE" />
+    <EmbeddedResource Include="../../../THIRD_PARTY_NOTICES.md" LogicalName="UsbShare.Engine/THIRD_PARTY_NOTICES.md" />
+    <EmbeddedResource Include="../../../libusb-win32/bin/libusb0.cat" LogicalName="UsbShare.Engine/libusb-win32/bin/libusb0.cat" />
+    <EmbeddedResource Include="../../../libusb-win32/bin/libusb0.inf" LogicalName="UsbShare.Engine/libusb-win32/bin/libusb0.inf" />
+    <EmbeddedResource Include="../../../libusb-win32/bin/amd64/install-filter.exe" LogicalName="UsbShare.Engine/libusb-win32/bin/amd64/install-filter.exe" />
+    <EmbeddedResource Include="../../../libusb-win32/bin/amd64/libusb0.dll" LogicalName="UsbShare.Engine/libusb-win32/bin/amd64/libusb0.dll" />
+    <EmbeddedResource Include="../../../libusb-win32/bin/amd64/libusb0.sys" LogicalName="UsbShare.Engine/libusb-win32/bin/amd64/libusb0.sys" />
+    <EmbeddedResource Include="../../../libusb-win32/bin/x86/libusb0_x86.dll" LogicalName="UsbShare.Engine/libusb-win32/bin/x86/libusb0_x86.dll" />
+    <EmbeddedResource Include="../../../libusb-win32/AUTHORS.txt" LogicalName="UsbShare.Engine/libusb-win32/AUTHORS.txt" />
+    <EmbeddedResource Include="../../../libusb-win32/README.txt" LogicalName="UsbShare.Engine/libusb-win32/README.txt" />
+    <EmbeddedResource Include="../../../libusb-win32/COPYING_GPL.txt" LogicalName="UsbShare.Engine/libusb-win32/COPYING_GPL.txt" />
+    <EmbeddedResource Include="../../../libusb-win32/COPYING_LGPL.txt" LogicalName="UsbShare.Engine/libusb-win32/COPYING_LGPL.txt" />
+    <EmbeddedResource Include="../../packaging/third-party/libusb-win32-source-1.4.0.2.zip" LogicalName="UsbShare.Engine/libusb-win32/libusb-win32-source-1.4.0.2.zip" />
+  </ItemGroup>
+
+</Project>

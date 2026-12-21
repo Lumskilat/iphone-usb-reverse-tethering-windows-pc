@@ -1,3 +1,7 @@
 # downloaded by Setup.ps1 (libusb-win32 release, SHA-256 verified)
 libusb-win32/
 __pycache__/
+
+# Build output and portable build tools stay local
+dist/
+tools/

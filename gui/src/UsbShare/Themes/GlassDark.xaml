@@ -1,0 +1,110 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+      Tema glass GELAP. Isinya hanya warna dan brush; bentuk kontrolnya
+      ada di Styles.xaml dan mengambil brush dari sini lewat DynamicResource,
+      jadi menukar tema cukup menukar kamus ini (lihat ThemeManager.cs).
+
+      Aturan keterbacaan yang dipakai di sini, karena latar kaca tidak pernah
+      kita ketahui persis (itu wallpaper user):
+      1. Blur-nya dari DWM Windows, bukan dari sini. File ini hanya mengatur
+         selapis tint dan panel semi-transparan di atas blur itu.
+      2. Tint jendela selalu menggelapkan, panel selalu sedikit lebih terang
+         dari tint, dan teks hampir putih. Kontras dibangun dari tiga lapis
+         yang arahnya sama, bukan berharap wallpaper-nya gelap.
+      3. Teks redup (Muted) tidak boleh terlalu redup. Di atas latar yang
+         berubah-ubah, abu-abu 50 persen yang enak di mockup akan hilang
+         di atas wallpaper terang.
+      Warna ditulis ARGB: dua digit pertama alpha. #1FFFFFFF berarti putih
+      12 persen.
+    -->
+
+    <Color x:Key="TextColor">#F4F7FB</Color>
+    <Color x:Key="MutedColor">#C7D0DE</Color>
+    <Color x:Key="AccentColor">#2DD4BF</Color>
+    <Color x:Key="SolidBackgroundColor">#151A24</Color>
+
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
+    <SolidColorBrush x:Key="AccentSolidBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF9D97" />
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#33E81123" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="CaptionHoverBrush" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="CaptionPressedBrush" Color="#3DFFFFFF" />
+    <SolidColorBrush x:Key="CloseHoverBrush" Color="#E81123" />
+    <SolidColorBrush x:Key="ClosePressedBrush" Color="#C50F1F" />
+    <SolidColorBrush x:Key="GlassHoverBrush" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#59FFFFFF" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#8CFFFFFF" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#662DD4BF" />
+    <SolidColorBrush x:Key="ShadowColorBrush" Color="#000000" />
+
+    <!-- Selapis tint di atas akrilik DWM: menggelapkan secukupnya supaya
+         teks judul terbaca, tapi warna wallpaper masih menembus. -->
+    <LinearGradientBrush x:Key="WindowTintBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#380D1320" />
+        <GradientStop Offset="0.45" Color="#2B0B101B" />
+        <GradientStop Offset="1" Color="#45070913" />
+    </LinearGradientBrush>
+
+    <!-- Dipakai hanya kalau blur tidak tersedia (transparansi Windows mati,
+         high contrast, atau Windows lama). Aplikasi harus tetap terbaca. -->
+    <LinearGradientBrush x:Key="SolidBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#1B2233" />
+        <GradientStop Offset="0.55" Color="#151A24" />
+        <GradientStop Offset="1" Color="#10131C" />
+    </LinearGradientBrush>
+
+    <!-- Panel kaca: lebih terang di atas, seperti cahaya jatuh di tepi kaca. -->
+    <LinearGradientBrush x:Key="GlassPanelBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#24FFFFFF" />
+        <GradientStop Offset="0.5" Color="#17FFFFFF" />
+        <GradientStop Offset="1" Color="#12FFFFFF" />
+    </LinearGradientBrush>
+
+    <!-- Border kaca: terang di atas, memudar ke bawah. Inilah yang membuat
+         panel terbaca sebagai kaca, bukan kotak abu-abu transparan. -->
+    <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#59FFFFFF" />
+        <GradientStop Offset="0.35" Color="#2EFFFFFF" />
+        <GradientStop Offset="1" Color="#1AFFFFFF" />
+    </LinearGradientBrush>
+
+    <!-- Cekungan untuk kotak cari dan chip: justru lebih gelap dari panel,
+         supaya terlihat masuk ke dalam, bukan melayang di atas. -->
+    <SolidColorBrush x:Key="GlassInsetBrush" Color="#2E070B14" />
+    <SolidColorBrush x:Key="GlassInsetBorderBrush" Color="#2BFFFFFF" />
+
+    <LinearGradientBrush x:Key="SelectedBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#3D2DD4BF" />
+        <GradientStop Offset="1" Color="#2B38BDF8" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="SelectedBorderBrush" Color="#662DD4BF" />
+
+    <LinearGradientBrush x:Key="AccentBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#0D9488" />
+        <GradientStop Offset="1" Color="#0284C7" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="AccentHoverBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#14B8A6" />
+        <GradientStop Offset="1" Color="#0EA5E9" />
+    </LinearGradientBrush>
+
+    <!-- Grafik dan log. Unduh teal seperti aksen aplikasi, unggah amber
+         supaya dua arah tidak pernah tertukar sekilas. -->
+    <SolidColorBrush x:Key="ChartDownBrush" Color="#2DD4BF" />
+    <SolidColorBrush x:Key="ChartUpBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="ChartDownFillBrush" Color="#332DD4BF" />
+    <SolidColorBrush x:Key="ChartGridBrush" Color="#24FFFFFF" />
+    <SolidColorBrush x:Key="LogInfoBrush" Color="#D8E1EC" />
+    <SolidColorBrush x:Key="LogOkBrush" Color="#4ADE80" />
+    <SolidColorBrush x:Key="LogWarnBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="LogErrBrush" Color="#FF9D97" />
+    <SolidColorBrush x:Key="LogStepBrush" Color="#7DD3FC" />
+    <SolidColorBrush x:Key="SetupOkChipBrush" Color="#2B4ADE80" />
+    <SolidColorBrush x:Key="SetupBadChipBrush" Color="#2BFF9D97" />
+    <SolidColorBrush x:Key="LogDbgBrush" Color="#93A3B8" />
+
+</ResourceDictionary>

@@ -1,0 +1,868 @@
+<Window x:Class="UsbShare.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:controls="clr-namespace:UsbShare.Controls"
+        Title="USB Share"
+        Width="1120" Height="780" MinWidth="880" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Style="{StaticResource {x:Type Window}}">
+
+    <!--
+      Title bar buatan sendiri di atas akrilik DWM, persis pola kit glass.
+      Frame DWM masuk dari BAWAH saja, setinggi mungkin, dan tepi atasnya
+      nol. Itu bukan selera, itu perbaikan bug yang user foto dua kali:
+      dengan -1 (atau DwmExtendFrameIntoClientArea -1), DWM ikut
+      menggambar tombol caption aslinya di atas tombol custom kita,
+      jadi tiap ikon muncul dua kali bertumpuk. UseAeroCaptionButtons
+      tidak menolong, karena dia hanya mengatur hit-testing, bukan
+      keterlihatan; dokumentasi Microsoft bilang tombol standar hilang
+      hanya kalau frame kacanya tidak menutupi caption. Nol di semua
+      sisi (atau serpihan 1 piksel) memang menghilangkan tombolnya,
+      tapi akriliknya ikut mati dan jendelanya hitam, teruji di PC user
+      2026-12-20. Bawah yang sangat tinggi memberi DWM frame seluas
+      jendela untuk akrilik tanpa pernah menyentuh daerah caption.
+      AllowsTransparency sengaja tidak dinyalakan karena dia membuang DWM.
+
+      Style Window di atas wajib eksplisit. Gaya implisit Window di
+      Styles.xaml tidak pernah diterapkan WPF ke jendela sungguhan, jadi
+      Foreground-nya tidak turun dan teks tanpa gaya sendiri tetap hitam
+      bawaan sistem di tema gelap. Ketahuan 2026-12-20 dari tangkapan
+      jendela sungguhan; render offscreen memasang foreground-nya sendiri
+      dan menyembunyikan bug ini.
+
+      Semua teks datang dari kamus bahasa lewat binding indexer L[...],
+      jadi bahasa bisa diganti saat aplikasi jalan. Semua brush
+      DynamicResource, jadi tema juga bisa.
+
+      Aturan tata letak hasil perbaikan 1.0.1, jangan dilanggar lagi:
+      label dan nilai tidak pernah berbagi sel Grid yang sama. Versi 1.0.0
+      menaruh keduanya di satu sel tanpa definisi kolom dan mengandalkan
+      nilai rata kanan, jadi nama perangkat sungguhan ("Apple Mobile Device
+      USB Composite Device") tumbuh ke kiri dan menimpa labelnya sampai
+      tinggal "iPh" yang terbaca. Setiap baris sekarang punya kolom label
+      tetap dan kolom nilai bintang, dan nilainya membungkus di kolomnya
+      sendiri, jadi tumpang tindih mustahil untuk nilai sepanjang apa pun.
+      Self-test mengukur baris-baris ini dengan data panjang sungguhan.
+    -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="52"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0,0,0,10000"
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Control+Shift" Key="L"
+                    Command="{Binding ToggleThemeCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    </Window.InputBindings>
+
+    <Grid x:Name="Root" Background="{DynamicResource WindowTintBrush}">
+        <Border IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.75,0.9">
+                    <GradientStop Offset="0" Color="#17FFFFFF" />
+                    <GradientStop Offset="0.38" Color="#05FFFFFF" />
+                    <GradientStop Offset="0.7" Color="#00FFFFFF" />
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+        <DockPanel x:Name="WindowContent">
+            <!-- Title bar. Kontrol di dalamnya wajib IsHitTestVisibleInChrome,
+                 kalau tidak kliknya ditelan WindowChrome.
+
+                 Kiri dan kanan punya kolom sendiri, jadi subjudul Inggris yang
+                 panjang memendek dengan elipsis di jendela sempit, bukan
+                 berjalan ke bawah pil bahasa. Semua kontrol di kanan, tombol
+                 jendela termasuk, rata tengah vertikal pada garis yang sama. -->
+            <Grid DockPanel.Dock="Top" Height="52">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Grid x:Name="TitleLeft" Grid.Column="0" Margin="18,0,14,0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Grid.Column="0" Source="pack://application:,,,/Assets/app.png"
+                           Width="24" Height="24" VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Grid.Column="1" Text="USB Share" FontWeight="SemiBold" FontSize="13.5"
+                               VerticalAlignment="Center" Margin="11,0,0,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding L[AppSubtitle]}"
+                               Style="{StaticResource CaptionText}"
+                               VerticalAlignment="Center" Margin="10,1,0,0"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                    <!-- Bahasa di title bar juga, bukan cuma di pengaturan yang
+                         harus digulir: orang yang tersesat di bahasa yang salah
+                         harus bisa keluar tanpa mencari. -->
+                    <Border x:Name="LanguagePill" CornerRadius="13" Padding="3" Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Background="{DynamicResource GlassInsetBrush}"
+                            BorderBrush="{DynamicResource GlassInsetBorderBrush}"
+                            BorderThickness="1">
+                        <!-- Pil-nya satu Border di belakang kedua tombol, dan
+                             dia yang berjalan ke bahasa yang dipilih. Kliknya
+                             ditangani code-behind, bukan Command langsung,
+                             karena teksnya harus pudar keluar dulu dan baru
+                             diganti saat tidak terlihat; perintah view model
+                             tetap yang mengganti bahasanya. -->
+                        <Grid x:Name="LangGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="LangThumb" Grid.ColumnSpan="2" HorizontalAlignment="Left"
+                                    Width="44" CornerRadius="9" IsHitTestVisible="False"
+                                    Background="{DynamicResource AccentBrush}" />
+                            <ToggleButton x:Name="LangIdButton" Grid.Column="0"
+                                          Style="{StaticResource SegToggle}" Content="ID"
+                                          shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                          IsChecked="{Binding IsIndonesian, Mode=OneWay}"
+                                          Click="OnLanguage" Tag="id" />
+                            <ToggleButton x:Name="LangEnButton" Grid.Column="1"
+                                          Style="{StaticResource SegToggle}" Content="EN"
+                                          shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                          IsChecked="{Binding IsEnglish, Mode=OneWay}"
+                                          Click="OnLanguage" Tag="en" />
+                        </Grid>
+                    </Border>
+                    <!-- Label tombol ini menyebut tema yang SEDANG dipakai,
+                         bukan tema tujuan. Versi 1.0.0 menulis tujuannya, jadi
+                         jendela terang membawa tombol bertuliskan "Dark" dan
+                         user tidak bisa tahu mana yang aktif. Tooltip-nya yang
+                         menjelaskan kliknya mengganti tema. -->
+                    <Button x:Name="ThemeButton" Style="{StaticResource ChromePillButton}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            VerticalAlignment="Center" Margin="0,0,10,0"
+                            Click="OnToggleTheme" ToolTip="{Binding L[TipTheme]}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ThemeIcon" Text="&#xE706;" Style="{StaticResource IconGlyph}"
+                                       FontSize="12" />
+                            <TextBlock x:Name="ThemeLabel" Text="Terang" Margin="7,0,1,0"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Border Width="1" Height="22" VerticalAlignment="Center" Margin="2,0,8,0"
+                            Background="{DynamicResource DividerBrush}" />
+
+                    <!-- Tombol jendela ukuran Windows 11: sasaran klik 46x32,
+                         glyph Fluent 11px di tengahnya, hover membulat dan
+                         tutup memerah. Dulu tingginya seluruh title bar dengan
+                         glyph 10px, jadi tandanya terlihat kecil, renggang,
+                         dan tidak sejajar dengan pil di sampingnya. Margin
+                         kanan 8 pada panel induk menjaga hover merahnya tetap
+                         di dalam sudut membulat jendela. -->
+                    <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButton}"
+                            Content="&#xE921;"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="OnMinimize" ToolTip="{Binding L[TipMinimize]}" />
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}"
+                            Content="&#xE922;"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="OnMaximizeRestore" ToolTip="{Binding L[TipMaximize]}" />
+                    <Button x:Name="CloseWindowButton" Style="{StaticResource CloseButton}"
+                            Content="&#xE8BB;"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="OnClose" ToolTip="{Binding L[TipClose]}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Satu gulir untuk seluruh halaman, bukan gulir di dalam panel.
+                 Di ukuran normal 1120x780 semuanya muat dan tidak ada
+                 scrollbar sama sekali; di jendela yang lebih pendek dari
+                 isinya, halamannya yang bergulir dengan scrollbar ramping di
+                 talang kanan. Dulu panel kanan bergulir sendiri, jadi baris
+                 setup terakhir terlihat terpotong di tepi bawah panel dan
+                 scrollbar-nya menimpa kaca. MinHeight Grid di bawah adalah
+                 tinggi isi yang jujur; Height mengikuti viewport supaya
+                 grafik ikut tumbuh di jendela besar. -->
+            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False">
+            <Grid x:Name="ContentGrid" Margin="18,0,18,0" MinHeight="712"
+                  Height="{Binding ViewportHeight, ElementName=PageScroll}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Keadaan besar. Ini aplikasi status, jadi satu pertanyaan
+                     harus terjawab dari seberang meja: internetnya jalan
+                     atau tidak. -->
+                <Border Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="22,16" Margin="0,2,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0" Width="34" Height="34" VerticalAlignment="Center">
+                            <Ellipse Fill="{Binding StatusBrush}" Opacity="0.20" />
+                            <Ellipse Width="15" Height="15" Fill="{Binding StatusBrush}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+
+                        <StackPanel Grid.Column="1" Margin="17,0,24,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding StateText}" FontSize="27" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding SubText}" Margin="1,4,0,0" FontSize="13.5"
+                                       Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Button Style="{StaticResource BigPrimaryButton}"
+                                    Command="{Binding ToggleSessionCommand}"
+                                    IsEnabled="{Binding CanStart}"
+                                    Visibility="{Binding StartVisibility}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE768;" Style="{StaticResource IconGlyph}"
+                                               FontSize="13" Margin="0,1,9,0" />
+                                    <TextBlock Text="{Binding L[Start]}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource BigGhostButton}"
+                                    Command="{Binding ToggleSessionCommand}"
+                                    Visibility="{Binding StopVisibility}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE71A;" Style="{StaticResource IconGlyph}"
+                                               FontSize="12" Margin="0,1,9,0" />
+                                    <TextBlock Text="{Binding L[Stop]}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <!-- Tengah: lalu lintas dan pengaturan di kiri, sambungan dan
+                     setup di kanan. Pengaturan pindah ke bawah grafik di
+                     1.0.1 karena kolom kanan tidak pernah muat bertiga, dan
+                     pemilih bahasa/tema yang dobel dibuang: dua-duanya sudah
+                     ada di title bar, selalu terlihat. -->
+                <Grid Grid.Row="1" Margin="0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="372" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="12" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource GlassPanel}" Padding="20,16">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding L[SectionTraffic]}"
+                                           Style="{StaticResource SectionTitle}" />
+                                <TextBlock Grid.Column="1" Text="{Binding L[GraphWindow]}"
+                                           Margin="12,0,0,0"
+                                           Style="{StaticResource CaptionText}" />
+                            </Grid>
+
+                            <Grid Grid.Row="1" Margin="0,10,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                                                 Fill="{DynamicResource ChartDownBrush}" />
+                                        <TextBlock Text="{Binding L[Download]}" Margin="8,0,0,0"
+                                                   Style="{StaticResource DetailLabel}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding DownloadRateText}" FontSize="30"
+                                               FontWeight="SemiBold" Margin="0,2,0,0"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource ChartDownBrush}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                                                 Fill="{DynamicResource ChartUpBrush}" />
+                                        <TextBlock Text="{Binding L[Upload]}" Margin="8,0,0,0"
+                                                   Style="{StaticResource DetailLabel}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding UploadRateText}" FontSize="30"
+                                               FontWeight="SemiBold" Margin="0,2,0,0"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource ChartUpBrush}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Grid.Row="2" Margin="0,6,0,2">
+                                <controls:TrafficGraph Points="{Binding GraphPoints}"
+                                                       MinHeight="86" />
+                                <!-- Keadaan kosong yang disengaja. Garis kisi
+                                     kosong tanpa kata terbaca seperti grafik
+                                     rusak; satu kalimat redup menyelesaikannya. -->
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Margin="70,0,10,0" IsHitTestVisible="False"
+                                            Visibility="{Binding GraphEmptyVisibility}">
+                                    <TextBlock Text="{Binding L[GraphEmpty]}" FontSize="13.5"
+                                               FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap" TextAlignment="Center" />
+                                    <TextBlock Text="{Binding L[GraphEmptyHint]}" FontSize="12"
+                                               Margin="0,3,0,0" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap" TextAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Grid.Row="3" BorderThickness="0,1,0,0" Padding="0,11,0,0"
+                                    Margin="0,8,0,0"
+                                    BorderBrush="{DynamicResource DividerBrush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.35*" />
+                                    <ColumnDefinition Width="1.35*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding L[TotalSession]}"
+                                               Style="{StaticResource DetailLabel}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <!-- WrapPanel, bukan StackPanel: di lebar
+                                         minimum pasangan angka besar turun ke
+                                         baris kedua, bukan menimpa kolom
+                                         sebelahnya. -->
+                                    <WrapPanel Margin="0,3,0,0">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
+                                            <TextBlock Text="↓" Foreground="{DynamicResource ChartDownBrush}"
+                                                       FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding DownloadTotalText}" Margin="5,0,0,0"
+                                                       FontWeight="SemiBold" FontSize="14.5" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                            <TextBlock Text="↑"
+                                                       Foreground="{DynamicResource ChartUpBrush}"
+                                                       FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding UploadTotalText}" Margin="5,0,0,0"
+                                                       FontWeight="SemiBold" FontSize="14.5" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding L[Peak]}"
+                                               Style="{StaticResource DetailLabel}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <WrapPanel Margin="0,3,0,0">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
+                                            <TextBlock Text="↓" Foreground="{DynamicResource ChartDownBrush}"
+                                                       FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding PeakDownloadText}" Margin="5,0,0,0"
+                                                       FontWeight="SemiBold" FontSize="14.5" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                            <TextBlock Text="↑"
+                                                       Foreground="{DynamicResource ChartUpBrush}"
+                                                       FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding PeakUploadText}" Margin="5,0,0,0"
+                                                       FontWeight="SemiBold" FontSize="14.5" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{Binding L[Reconnects]}"
+                                               Style="{StaticResource DetailLabel}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding ReconnectText}" FontWeight="SemiBold"
+                                               FontSize="14.5" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <!-- Pengaturan yang tersisa cuma dua saklar perilaku.
+                         Bahasa dan tema ada di title bar, jadi mengulangnya
+                         di sini hanya memakan tinggi panel. -->
+                    <Border Grid.Row="2" Style="{StaticResource GlassPanel}" Padding="20,14,20,15">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[SectionSettings]}"
+                                       Style="{StaticResource SectionTitle}" />
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="1" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Grid.Column="0" Margin="0,0,18,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding L[AutoReconnect]}" FontSize="13.5"
+                                                   FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[AutoReconnectHint]}" FontSize="11.5"
+                                                   Margin="0,2,0,0" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                                              VerticalAlignment="Top" Margin="0,1,0,0"
+                                              IsChecked="{Binding AutoReconnect}" />
+                                </Grid>
+
+                                <Border Grid.Column="1" Background="{DynamicResource DividerBrush}" />
+
+                                <Grid Grid.Column="2" Margin="18,0,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding L[AutoStart]}" FontSize="13.5"
+                                                   FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding L[AutoStartHint]}" FontSize="11.5"
+                                                   Margin="0,2,0,0" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                                              VerticalAlignment="Top" Margin="0,1,0,0"
+                                              IsChecked="{Binding AutoStart}" />
+                                </Grid>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    </Grid>
+
+                    <Border x:Name="RightPanel" Grid.Column="2"
+                            Style="{StaticResource GlassPanel}" Padding="20,14">
+                        <StackPanel x:Name="RightPanelContent">
+                            <TextBlock Text="{Binding L[SectionConnection]}"
+                                       Style="{StaticResource SectionTitle}" />
+
+                            <!-- Kolom label tetap 118, nilai mengambil sisanya
+                                 dan membungkus di sana. Tooltip membawa nilai
+                                 penuh untuk nama yang sangat panjang, dan
+                                 nilai yang belum ada tampil redup miring
+                                 supaya "belum muncul" terbaca sebagai
+                                 keadaan, bukan sebagai data. -->
+                            <Grid x:Name="DetailPhone" Margin="0,9,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="118" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LabelPhoneEl" Grid.Column="0"
+                                           Text="{Binding L[LabelPhone]}"
+                                           Style="{StaticResource DetailLabel}" />
+                                <TextBlock x:Name="ValuePhoneEl" Grid.Column="1"
+                                           Text="{Binding PhoneText}"
+                                           ToolTip="{Binding PhoneText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock"
+                                               BasedOn="{StaticResource DetailValue}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PhonePresent}" Value="False">
+                                                    <Setter Property="Foreground"
+                                                            Value="{DynamicResource MutedBrush}" />
+                                                    <Setter Property="FontWeight" Value="Normal" />
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <Grid x:Name="DetailAdapter" Margin="0,5.5,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="118" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LabelAdapterEl" Grid.Column="0"
+                                           Text="{Binding L[LabelAdapter]}"
+                                           Style="{StaticResource DetailLabel}" />
+                                <TextBlock x:Name="ValueAdapterEl" Grid.Column="1"
+                                           Text="{Binding AdapterText}"
+                                           ToolTip="{Binding AdapterText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock"
+                                               BasedOn="{StaticResource DetailValue}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding AdapterPresent}" Value="False">
+                                                    <Setter Property="Foreground"
+                                                            Value="{DynamicResource MutedBrush}" />
+                                                    <Setter Property="FontWeight" Value="Normal" />
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <Grid x:Name="DetailPhoneIp" Margin="0,5.5,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="118" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LabelPhoneIpEl" Grid.Column="0"
+                                           Text="{Binding L[LabelPhoneIp]}"
+                                           Style="{StaticResource DetailLabel}" />
+                                <TextBlock x:Name="ValuePhoneIpEl" Grid.Column="1"
+                                           Text="{Binding PhoneIpText}"
+                                           ToolTip="{Binding PhoneIpText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock"
+                                               BasedOn="{StaticResource DetailValue}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasPhoneIp}" Value="False">
+                                                    <Setter Property="Foreground"
+                                                            Value="{DynamicResource MutedBrush}" />
+                                                    <Setter Property="FontWeight" Value="Normal" />
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <Grid x:Name="DetailUplink" Margin="0,5.5,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="118" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LabelUplinkEl" Grid.Column="0"
+                                           Text="{Binding L[LabelUplink]}"
+                                           Style="{StaticResource DetailLabel}" />
+                                <TextBlock x:Name="ValueUplinkEl" Grid.Column="1"
+                                           Text="{Binding UplinkText}"
+                                           ToolTip="{Binding UplinkText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock"
+                                               BasedOn="{StaticResource DetailValue}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasUplink}" Value="False">
+                                                    <Setter Property="Foreground"
+                                                            Value="{DynamicResource MutedBrush}" />
+                                                    <Setter Property="FontWeight" Value="Normal" />
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <Grid x:Name="DetailDuration" Margin="0,5.5,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="118" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LabelDurationEl" Grid.Column="0"
+                                           Text="{Binding L[LabelDuration]}"
+                                           Style="{StaticResource DetailLabel}" />
+                                <TextBlock x:Name="ValueDurationEl" Grid.Column="1"
+                                           Text="{Binding DurationText}"
+                                           ToolTip="{Binding DurationText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock"
+                                               BasedOn="{StaticResource DetailValue}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSession}" Value="False">
+                                                    <Setter Property="Foreground"
+                                                            Value="{DynamicResource MutedBrush}" />
+                                                    <Setter Property="FontWeight" Value="Normal" />
+                                                    <Setter Property="FontStyle" Value="Italic" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+
+                            <Border Height="1" Margin="0,9" Background="{DynamicResource DividerBrush}" />
+
+                            <TextBlock Text="{Binding L[SectionSetup]}"
+                                       Style="{StaticResource SectionTitle}" />
+                            <ItemsControl ItemsSource="{Binding SetupItems}" Margin="0,7,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="26" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <!-- Glyph di dalam chip lingkaran, warnanya
+                                                 dari tema. Dulu warnanya tetap dari
+                                                 view model, jadi hijau terangnya
+                                                 pucat di atas kaca terang. -->
+                                            <Border Grid.Column="0" Width="19" Height="19"
+                                                    CornerRadius="10" VerticalAlignment="Top"
+                                                    Margin="0,1,0,0" HorizontalAlignment="Left">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background"
+                                                                Value="{DynamicResource GlassInsetBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding State}" Value="ok">
+                                                                <Setter Property="Background"
+                                                                        Value="{DynamicResource SetupOkChipBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding State}" Value="bad">
+                                                                <Setter Property="Background"
+                                                                        Value="{DynamicResource SetupBadChipBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding Glyph}" FontSize="11"
+                                                           FontWeight="Bold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground"
+                                                                    Value="{DynamicResource MutedBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding State}" Value="ok">
+                                                                    <Setter Property="Foreground"
+                                                                            Value="{DynamicResource LogOkBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding State}" Value="bad">
+                                                                    <Setter Property="Foreground"
+                                                                            Value="{DynamicResource LogErrBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                            <!-- Label bintang, catatan Auto di kolom
+                                                 sendiri: label panjang membungkus,
+                                                 tidak pernah tertimpa catatan. -->
+                                            <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13"
+                                                       VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Note}" FontSize="11.5"
+                                                       Margin="10,0,0,0" Padding="0,0,3,0" FontStyle="Italic"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource MutedBrush}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Note}" Value="">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="SetupSummaryEl" Text="{Binding SetupSummary}" FontSize="12.5"
+                                       Margin="0,9,0,0"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       TextWrapping="Wrap" />
+                            <!-- Dua tombol driver sebanding dalam kolomnya sendiri,
+                                 jadi teks panjang tidak mendorong panel. IsEnabled datang dari probe
+                                 dan keadaan sesi: keduanya mati selama sesi
+                                 jalan, dan uninstall mati kalau driver-nya
+                                 memang belum ada. -->
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="InstallDriverButton" Grid.Column="0"
+                                        Style="{StaticResource GhostButton}"
+                                        Padding="8,8" FontSize="12.5"
+                                        Content="{Binding DriverInstallText}"
+                                        IsEnabled="{Binding CanInstallDriver}"
+                                        Command="{Binding InstallDriverCommand}" />
+                                <Button x:Name="UninstallDriverButton" Grid.Column="2"
+                                        Style="{StaticResource DangerButton}"
+                                        Padding="8,8" FontSize="12.5"
+                                        Content="{Binding L[DriverUninstall]}"
+                                        IsEnabled="{Binding CanUninstallDriver}"
+                                        Command="{Binding UninstallDriverCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Log: panel bawah yang bisa diciutkan. Warna per tingkat,
+                     font monospace supaya baris engine sejajar. Kepala log
+                     punya kolom sendiri dan tombolnya WrapPanel, karena
+                     tujuh tombol Indonesia tidak muat sebaris di lebar
+                     minimum dan dulu mereka berjalan ke atas judulnya. -->
+                <Border Grid.Row="2" Style="{StaticResource GlassPanel}" Padding="18,10,18,10" Margin="0,0,0,8">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding L[SectionLog]}"
+                                       Style="{StaticResource SectionTitle}"
+                                       VerticalAlignment="Center" Margin="0,0,16,0" />
+                            <WrapPanel Grid.Column="1" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Margin="0,2,14,2"
+                                            VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L[LogAutoScroll]}" FontSize="12"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <CheckBox Style="{StaticResource ToggleSwitch}"
+                                              IsChecked="{Binding AutoScroll}" />
+                                </StackPanel>
+                                <Button Style="{StaticResource SmallButton}" Content="{Binding L[Diagnostics]}"
+                                        Command="{Binding DiagnosticsCommand}" Margin="0,2,7,2" />
+                                <Button Style="{StaticResource SmallButton}" Content="{Binding L[CopyDiagnostics]}"
+                                        Command="{Binding CopyDiagnosticsCommand}" Margin="0,2,7,2" />
+                                <Button Style="{StaticResource SmallButton}" Content="{Binding L[LogCopy]}"
+                                        Command="{Binding CopyLogCommand}" Margin="0,2,7,2" />
+                                <Button Style="{StaticResource SmallButton}" Content="{Binding L[LogExport]}"
+                                        Command="{Binding ExportLogCommand}" Margin="0,2,7,2" />
+                                <Button Style="{StaticResource SmallButton}" Content="{Binding L[LogClear]}"
+                                        Command="{Binding ClearLogCommand}" Margin="0,2,7,2" />
+                                <Button Style="{StaticResource SmallButton}" Content="{Binding LogToggleText}"
+                                        Command="{Binding ToggleLogCommand}" Margin="0,2,0,2" />
+                            </WrapPanel>
+                        </Grid>
+
+                        <Border Margin="0,8,0,0" CornerRadius="13" Padding="6,5,2,5"
+                                Visibility="{Binding LogBodyVisibility}"
+                                Background="{DynamicResource GlassInsetBrush}"
+                                BorderBrush="{DynamicResource GlassInsetBorderBrush}" BorderThickness="1">
+                            <ListBox x:Name="LogList" Height="68" ItemsSource="{Binding LogEntries}"
+                                     ItemContainerStyle="{StaticResource LogItem}"
+                                     Background="Transparent" BorderThickness="0"
+                                     Foreground="{DynamicResource TextBrush}"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="66" />
+                                                <ColumnDefinition Width="48" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding TimeText}" FontSize="11.5"
+                                                       FontFamily="Cascadia Mono, Consolas"
+                                                       Foreground="{DynamicResource LogDbgBrush}"
+                                                       VerticalAlignment="Top" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Level}" FontSize="11"
+                                                       FontWeight="SemiBold" VerticalAlignment="Top">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource LogInfoBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Level}" Value="OK">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LogOkBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="WARN">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LogWarnBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="ERR">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LogErrBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="STEP">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LogStepBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="DBG">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LogDbgBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12"
+                                                       FontFamily="Cascadia Mono, Consolas"
+                                                       TextWrapping="Wrap" VerticalAlignment="Top">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource LogInfoBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Level}" Value="ERR">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LogErrBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="DBG">
+                                                                <Setter Property="Foreground" Value="{DynamicResource LogDbgBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                    </DockPanel>
+                </Border>
+
+                <!-- Baris kaki: siapa membuat ini, selalu terlihat, satu baris.
+                     Kredit lengkapnya di dialog Tentang, karena lima paragraf
+                     di jendela status akan merusak hal terpenting jendela ini
+                     (muat tanpa gulir) demi teks yang dibaca sekali. Tapi
+                     nama penulis aslinya tidak boleh hanya ada di balik klik:
+                     inti tekniknya kerja dia, dan jendelanya menyebut itu
+                     tanpa diminta. Tingginya diambil dari daftar log (80
+                     jadi 68, tetap empat baris lebih) dan padding panel log,
+                     bukan dari panel kanan, yang ringkasan setup belum
+                     lengkapnya memang sudah mepet sebelum baris ini ada,
+                     dan self-test menjaga ukuran normal tetap tanpa gulir
+                     dengan baris ini terpasang. -->
+                <Grid x:Name="CreditFooter" Grid.Row="3" Margin="4,0,2,9">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="CreditFooterEl" Grid.Column="0"
+                               Text="{Binding L[CreditFooter]}" FontSize="11.5"
+                               Foreground="{DynamicResource MutedBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="AboutButton" Grid.Column="1"
+                            Style="{StaticResource SmallButton}" Padding="13,3"
+                            FontSize="11.5" Margin="12,0,0,0"
+                            Content="{Binding L[About]}"
+                            ToolTip="{Binding L[TipAbout]}"
+                            Click="OnAbout" />
+                </Grid>
+            </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

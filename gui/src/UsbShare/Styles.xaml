@@ -1,0 +1,566 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:usb="clr-namespace:UsbShare">
+
+    <!--
+      Bentuk kontrol untuk tema glass. Warnanya tidak ada di sini sama sekali:
+      semua brush diambil dengan DynamicResource dari Themes/GlassDark.xaml
+      atau GlassLight.xaml.
+
+      DynamicResource itu wajib, bukan pilihan gaya. StaticResource diikat
+      sekali saat XAML dimuat, jadi tombol ganti tema akan menukar kamusnya
+      dan tidak ada satu kontrol pun yang berubah. Ini jebakan nomor satu
+      tema yang bisa diganti saat aplikasi jalan.
+    -->
+
+    <FontFamily x:Key="AppFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <!-- Ikon bawaan Windows, jadi tidak ada file ikon yang perlu dibawa.
+         Segoe Fluent Icons ada di Windows 11; MDL2 Assets jaringnya di Windows 10. -->
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <Style TargetType="Window">
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <!-- Transparan wajib: yang digambar di belakang jendela adalah
+             akrilik DWM, dan latar pekat apa pun di sini menutupinya. -->
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+    </Style>
+
+    <Style x:Key="CaptionText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style x:Key="IconGlyph" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Panel kaca utama: border terang tipis, sudut besar, bayangan lembut.
+         Bayangannya yang membuat panel terasa melayang di atas blur; tanpa
+         itu panel transparan terlihat seperti stiker. -->
+    <Style x:Key="GlassPanel" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource GlassPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect Color="#0B1220" BlurRadius="28" ShadowDepth="6"
+                                  Direction="270" Opacity="0.35" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Lapis hover dan tekan untuk semua tombol di bawah ini. Bentuknya
+         sama di mana-mana: latar dasar, HoverLayer yang mulai transparan,
+         PressLayer, cincin fokus, lalu isinya. Motion.cs yang memudarkan
+         lapisnya, bukan Storyboard di sini, karena Storyboard template
+         tidak bisa membaca pengaturan animasi Windows dan hover yang tetap
+         beranimasi sesudah user mematikannya adalah persis yang tidak boleh
+         terjadi. Trigger IsMouseOver lama menukar brush dalam satu frame;
+         di atas kaca itu terbaca sebagai kedipan, terutama pada tombol
+         tutup yang tiba-tiba merah penuh. -->
+
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="usb:Motion.PressScale" Value="0.98" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root">
+                        <Border x:Name="Base" Background="{TemplateBinding Background}"
+                                BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="12">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#0F766E" BlurRadius="16" ShadowDepth="3"
+                                                  Direction="270" Opacity="0.35" />
+                            </Border.Effect>
+                        </Border>
+                        <Border x:Name="HoverLayer" Background="{DynamicResource AccentHoverBrush}"
+                                BorderBrush="#59FFFFFF" BorderThickness="1" CornerRadius="12" Opacity="0" />
+                        <Border x:Name="PressLayer" Background="#26000000" CornerRadius="12" Opacity="0" />
+                        <Border x:Name="FocusLayer" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="12" />
+                        <!-- Border pembungkus ini yang menentukan ukuran:
+                             isi + padding + 2 piksel border, persis seperti
+                             template lama. Tanpa dia lapis-lapis di atas
+                             membuat semua tombol dua piksel lebih pendek,
+                             dan self-test kaki kredit menangkapnya. -->
+                        <Border BorderThickness="1" BorderBrush="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusLayer" Property="BorderBrush" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="GhostButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource GlassInsetBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="usb:Motion.PressScale" Value="0.98" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root">
+                        <Border x:Name="Base" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                                CornerRadius="12" />
+                        <Border x:Name="HoverLayer" Background="{DynamicResource GlassHoverBrush}"
+                                BorderBrush="{DynamicResource SelectedBorderBrush}" BorderThickness="1"
+                                CornerRadius="12" Opacity="0" />
+                        <Border x:Name="PressLayer" Background="#1A000000" CornerRadius="12" Opacity="0" />
+                        <Border x:Name="FocusLayer" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="12" />
+                        <!-- Border pembungkus ini yang menentukan ukuran:
+                             isi + padding + 2 piksel border, persis seperti
+                             template lama. Tanpa dia lapis-lapis di atas
+                             membuat semua tombol dua piksel lebih pendek,
+                             dan self-test kaki kredit menangkapnya. -->
+                        <Border BorderThickness="1" BorderBrush="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusLayer" Property="BorderBrush"
+                                    Value="{DynamicResource AccentSolidBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+
+    <!-- Tombol bulat kecil di title bar, dipakai untuk ganti tema. -->
+    <Style x:Key="ChromePillButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource GlassInsetBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="usb:Motion.PressScale" Value="0.98" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root">
+                        <Border x:Name="Base" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                                CornerRadius="15" />
+                        <Border x:Name="HoverLayer" Background="{DynamicResource GlassHoverBrush}"
+                                BorderBrush="{DynamicResource SelectedBorderBrush}" BorderThickness="1"
+                                CornerRadius="15" Opacity="0" />
+                        <Border x:Name="PressLayer" Background="#1A000000" CornerRadius="15" Opacity="0" />
+                        <Border x:Name="FocusLayer" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="15" />
+                        <!-- Border pembungkus ini yang menentukan ukuran:
+                             isi + padding + 2 piksel border, persis seperti
+                             template lama. Tanpa dia lapis-lapis di atas
+                             membuat semua tombol dua piksel lebih pendek,
+                             dan self-test kaki kredit menangkapnya. -->
+                        <Border BorderThickness="1" BorderBrush="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusLayer" Property="BorderBrush"
+                                    Value="{DynamicResource AccentSolidBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tombol jendela ukuran Windows 11. Sasaran kliknya 46x32 persis
+         seperti aplikasi bawaan, glyph Fluent 11px di tengahnya, dan
+         tingginya sengaja sama dengan kontrol lain di title bar supaya
+         semuanya rata tengah pada satu garis. Versi 1.0.0 membuatnya setinggi
+         title bar (52) dengan glyph 10px: tandanya terlihat kecil dan
+         renggang, hover-nya berupa pita raksasa, dan tidak ada isyarat di
+         mana sasaran kliknya berhenti. Hover-nya sekarang persegi membulat
+         yang jelas, tutup memerah penuh, dan margin kanan panel induk
+         menjaga merahnya di dalam sudut membulat jendela. -->
+    <Style x:Key="CaptionButton" TargetType="Button">
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <!-- Tanpa PressScale: tombol jendela harus terasa pasti.
+                         Hover-nya tetap memudar, karena merah penuh yang
+                         muncul dalam satu frame adalah kedipan paling keras
+                         di seluruh jendela. -->
+                    <Grid x:Name="Root">
+                        <Border x:Name="Base" Background="{TemplateBinding Background}" CornerRadius="7" />
+                        <Border x:Name="HoverLayer" Background="{DynamicResource CaptionHoverBrush}"
+                                CornerRadius="7" Opacity="0" />
+                        <Border x:Name="PressLayer" Background="{DynamicResource CaptionPressedBrush}"
+                                CornerRadius="7" Opacity="0" />
+                        <Border x:Name="FocusLayer" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusLayer" Property="BorderBrush"
+                                    Value="{DynamicResource AccentSolidBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <!-- Tanpa PressScale: tombol jendela harus terasa pasti.
+                         Hover-nya tetap memudar, karena merah penuh yang
+                         muncul dalam satu frame adalah kedipan paling keras
+                         di seluruh jendela. -->
+                    <Grid x:Name="Root">
+                        <Border x:Name="Base" Background="{TemplateBinding Background}" CornerRadius="7" />
+                        <Border x:Name="HoverLayer" Background="{DynamicResource CloseHoverBrush}"
+                                CornerRadius="7" Opacity="0" />
+                        <Border x:Name="PressLayer" Background="{DynamicResource ClosePressedBrush}"
+                                CornerRadius="7" Opacity="0" />
+                        <Border x:Name="FocusLayer" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusLayer" Property="BorderBrush"
+                                    Value="{DynamicResource AccentSolidBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="{DynamicResource GlassInsetBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GlassInsetBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="12">
+                        <!-- PART_ContentHost wajib ada dan namanya persis ini;
+                             tanpa itu TextBox tidak bisa diketik sama sekali. -->
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                      VerticalScrollBarVisibility="Hidden"
+                                      HorizontalScrollBarVisibility="Hidden" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush"
+                                    Value="{DynamicResource AccentSolidBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Scrollbar ramping yang ikut tema. Lebarnya 12 dengan thumb 6 di
+         tengah talangnya, ujung membulat penuh, dan ScrollViewer WPF
+         menyisihkan kolomnya sendiri untuk scrollbar, jadi dia tidak pernah
+         menutupi isi. Scrollbar bawaan WPF yang kelabu pekat langsung
+         membocorkan bahwa sisanya kaca, dan itulah yang terlihat user di
+         1.0.0. Style ini diberi kunci sekaligus implisit, dan self-test
+         mengukur lebar scrollbar yang benar-benar tampil di ukuran
+         minimum, karena style implisit yang tidak terpasang gagal diam-diam. -->
+    <Style x:Key="ScrollPageButton" TargetType="RepeatButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="GlassScrollBar" TargetType="ScrollBar">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="MinWidth" Value="12" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand"
+                                              Style="{StaticResource ScrollPageButton}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb MinHeight="36">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="Root" Margin="3,2" CornerRadius="3"
+                                                    Background="{DynamicResource ScrollThumbBrush}" />
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Root" Property="Background"
+                                                            Value="{DynamicResource ScrollThumbHoverBrush}" />
+                                                    <Setter TargetName="Root" Property="Margin" Value="2,2" />
+                                                    <Setter TargetName="Root" Property="CornerRadius" Value="4" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand"
+                                              Style="{StaticResource ScrollPageButton}" />
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter Property="Width" Value="Auto" />
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="Height" Value="12" />
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource GlassScrollBar}" />
+
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource SolidBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                            CornerRadius="9" Padding="10,6">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+
+    <Style x:Key="DetailLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <!-- Atas, bukan tengah: label harus sejajar baris pertama nilainya,
+             bukan melayang di tengah nilai yang membungkus dua baris. -->
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Margin" Value="0,1,12,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Nilai membungkus di kolomnya sendiri dan rata kanan per baris.
+         HorizontalAlignment sengaja tidak dipasang: dengan Right, TextBlock
+         mengukur dirinya selebar teks satu baris dan pembungkusannya tidak
+         pernah terjadi, persis mekanisme yang menimpa label di 1.0.0.
+         Elipsis juga dibuang, karena nama perangkat yang terpotong adalah
+         informasi yang hilang; tooltip membawa nilai penuhnya. -->
+    <Style x:Key="DetailValue" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="LineHeight" Value="18" />
+        <!-- Miring WPF menjorok melewati kotak teksnya; tanpa ini huruf
+             terakhir "not started" terpotong di tepi kanan. -->
+        <Setter Property="Padding" Value="0,0,3,0" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Padding" Value="11,6" />
+        <Setter Property="FontSize" Value="12.5" />
+    </Style>
+
+    <!-- Tombol besar Mulai dan Berhenti: satu tindakan utama di layar ini. -->
+    <Style x:Key="BigPrimaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+        <Setter Property="Padding" Value="30,13" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinWidth" Value="152" />
+    </Style>
+
+    <Style x:Key="BigGhostButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Padding" Value="30,13" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinWidth" Value="152" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Saklar Windows 11. CheckBox polos terbaca seperti formulir lama,
+         dan di aplikasi status saklar lebih jujur: keadaannya terlihat. -->
+    <Style x:Key="ToggleSwitch" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Track" Width="44" Height="24" CornerRadius="12"
+                            Background="{DynamicResource GlassInsetBrush}"
+                            BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1">
+                        <Ellipse x:Name="Thumb" Width="17" Height="17" Margin="3,0"
+                                 HorizontalAlignment="Left" VerticalAlignment="Center"
+                                 Fill="{DynamicResource MutedBrush}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background"
+                                    Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                            <Setter TargetName="Thumb" Property="Fill" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush"
+                                    Value="{DynamicResource AccentSolidBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Pemilih dua pilihan: bahasa dan tema. ToggleButton, bukan RadioButton,
+         karena keadaannya dimiliki view model dan pengaturan tersimpan. -->
+    <Style x:Key="SegToggle" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <!-- Latar aktifnya tidak lagi di sini. Satu pil di belakang
+                         kedua tombol yang bergeser (Motion.SlidingPill), jadi
+                         yang berubah seketika hanya warna teksnya. -->
+                    <Grid x:Name="Root">
+                        <Border x:Name="HoverLayer" Background="{DynamicResource GlassHoverBrush}"
+                                CornerRadius="9" Opacity="0" />
+                        <Border x:Name="PressLayer" Background="#14000000" CornerRadius="9" Opacity="0" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LogItem" TargetType="ListBoxItem">
+        <!-- Foreground eksplisit: ListBox punya warna hitam bawaan sistem
+             yang memutus warisan dari jendela (bug nyata di kit glass). -->
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Root" Background="Transparent" CornerRadius="6"
+                            Padding="8,2.5">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Root" Property="Background"
+                                    Value="{DynamicResource SelectedBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>
