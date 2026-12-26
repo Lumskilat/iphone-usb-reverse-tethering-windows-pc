@@ -6,6 +6,14 @@ namespace UsbShare.Core;
 /// <summary>Rilis yang lebih baru dari yang sedang jalan.</summary>
 public sealed record UpdateInfo(Version Version, string Notes, string Url);
 
+/// <summary>Tiga keadaan hasil bertanya ke GitHub. Dibedakan supaya
+/// teks status tidak mengklaim "sudah versi terbaru" saat pertanyaannya
+/// sebenarnya gagal, dan tidak bilang "tidak terjangkau" saat GitHub
+/// sebenarnya menjawab.</summary>
+public enum UpdateCheckOutcome { UpToDate, UpdateAvailable, Unreachable }
+
+public sealed record UpdateCheckResult(UpdateCheckOutcome Outcome, UpdateInfo? Update = null);
+
 /// <summary>
 /// Pemeriksa update lewat GitHub Releases. Ini satu-satunya koneksi
 /// keluar aplikasi, dan dia hanya bertanya: rilis terbaru apa?
@@ -37,23 +45,25 @@ public static class UpdateChecker
         return client;
     }
 
-    /// <summary>Null berarti sudah terbaru, atau tidak ada kabar (jaringan
-    /// mati, GitHub menolak, jawaban aneh). Pemanggil membedakan keduanya
-    /// hanya untuk teks status; tidak ada yang boleh crash dari sini.</summary>
-    public static async Task<UpdateInfo?> CheckAsync(CancellationToken cancel = default)
+    /// <summary>Bertanya ke GitHub. Kegagalan jaringan, timeout, rate
+    /// limit, dan jawaban rusak semuanya Unreachable; GitHub menjawab
+    /// dan tidak ada yang lebih baru berarti UpToDate. Tidak ada yang
+    /// boleh crash dari sini.</summary>
+    public static async Task<UpdateCheckResult> CheckAsync(CancellationToken cancel = default)
     {
         try
         {
             using var response = await Http.GetAsync(LatestReleaseApi, cancel)
                 .ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return null;
+            if (!response.IsSuccessStatusCode)
+                return new UpdateCheckResult(UpdateCheckOutcome.Unreachable);
             var json = await response.Content.ReadAsStringAsync(cancel)
                 .ConfigureAwait(false);
             return Parse(json, CurrentVersion());
         }
         catch
         {
-            return null;
+            return new UpdateCheckResult(UpdateCheckOutcome.Unreachable);
         }
     }
 
@@ -62,7 +72,7 @@ public static class UpdateChecker
 
     /// <summary>Baca jawaban GitHub. Murni, supaya self-test bisa
     /// membuktikan penolakan tautan asing tanpa jaringan.</summary>
-    public static UpdateInfo? Parse(string json, Version current)
+    public static UpdateCheckResult Parse(string json, Version current)
     {
         try
         {
@@ -74,14 +84,17 @@ public static class UpdateChecker
                 ? body.GetString() ?? "" : "";
 
             if (!Version.TryParse(tag.Trim().TrimStart('v', 'V'), out var latest))
-                return null;
-            if (latest <= current) return null;
-            if (!IsSafeReleaseUrl(url)) return null;
-            return new UpdateInfo(latest, notes.Trim(), url);
+                return new UpdateCheckResult(UpdateCheckOutcome.Unreachable);
+            if (latest <= current)
+                return new UpdateCheckResult(UpdateCheckOutcome.UpToDate);
+            if (!IsSafeReleaseUrl(url))
+                return new UpdateCheckResult(UpdateCheckOutcome.Unreachable);
+            return new UpdateCheckResult(UpdateCheckOutcome.UpdateAvailable,
+                new UpdateInfo(latest, notes.Trim(), url));
         }
         catch
         {
-            return null;
+            return new UpdateCheckResult(UpdateCheckOutcome.Unreachable);
         }
     }
 

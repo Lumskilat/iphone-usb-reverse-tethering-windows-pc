@@ -891,27 +891,29 @@ public sealed class MainViewModel : ViewModelBase
         if (manual) SetUpdateStatus(L["UpdateChecking"]);
         try
         {
-            var update = await UpdateChecker.CheckAsync();
+            var result = await UpdateChecker.CheckAsync();
             _settings.LastUpdateCheckUtc = DateTime.UtcNow;
             _settings.Save();
-            if (update is not null)
+            if (result.Outcome == UpdateCheckOutcome.UpdateAvailable && result.Update is not null)
             {
-                _pendingUpdate = update;
+                _pendingUpdate = result.Update;
                 OnPropertyChanged(nameof(UpdateTitle));
                 OnPropertyChanged(nameof(UpdateNotes));
                 UpdatePopupVisible = true;
-                SetUpdateStatus(L.Format("UpdateAvailableTitle", update.Version.ToString(3)));
+                SetUpdateStatus(L.Format("UpdateAvailableTitle", result.Update.Version.ToString(3)));
             }
             else if (manual)
             {
-                // Null bisa berarti terbaru atau jaringan mati; teksnya
-                // tidak mengklaim yang tidak dibuktikan.
-                SetUpdateStatus(L["UpdateNoneOrOffline"]);
+                // Tiga keadaan dibedakan apa adanya: GitHub menjawab dan
+                // tidak ada yang baru, atau GitHub tidak terjangkau.
+                // Cek otomatis tetap diam selain popup update.
+                SetUpdateStatus(L[result.Outcome == UpdateCheckOutcome.UpToDate
+                    ? "UpdateUpToDate" : "UpdateUnreachable"]);
             }
         }
         catch
         {
-            if (manual) SetUpdateStatus(L["UpdateNoneOrOffline"]);
+            if (manual) SetUpdateStatus(L["UpdateUnreachable"]);
         }
         finally { _updateChecking = false; }
     }
@@ -934,7 +936,7 @@ public sealed class MainViewModel : ViewModelBase
         }
         catch
         {
-            SetUpdateStatus(L["UpdateNoneOrOffline"]);
+            SetUpdateStatus(L["UpdateOpenFailed"]);
         }
     }
 

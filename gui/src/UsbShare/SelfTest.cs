@@ -1016,18 +1016,24 @@ public static class SelfTest
         var newer = UpdateChecker.Parse(
             "{\"tag_name\":\"v1.5.3\",\"html_url\":\"https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/tag/v1.5.3\",\"body\":\"catatan\"}",
             current);
-        check("update: versi lebih baru dikenali", newer?.Version == new Version(1, 5, 3));
-        check("update: versi sama bukan update", UpdateChecker.Parse(
+        check("update: versi lebih baru dikenali",
+            newer.Outcome == UpdateCheckOutcome.UpdateAvailable &&
+            newer.Update?.Version == new Version(1, 5, 3));
+        check("update: versi sama berarti sudah terbaru", UpdateChecker.Parse(
             "{\"tag_name\":\"v1.5.2\",\"html_url\":\"https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/tag/v1.5.2\"}",
-            current) is null);
-        check("update: tautan asing ditolak", UpdateChecker.Parse(
+            current).Outcome == UpdateCheckOutcome.UpToDate);
+        check("update: versi lebih lama berarti sudah terbaru", UpdateChecker.Parse(
+            "{\"tag_name\":\"v1.5.1\",\"html_url\":\"https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/tag/v1.5.1\"}",
+            current).Outcome == UpdateCheckOutcome.UpToDate);
+        check("update: tautan asing ditolak sebagai tidak terjangkau", UpdateChecker.Parse(
             "{\"tag_name\":\"v9.9.9\",\"html_url\":\"https://evil.example/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/tag/v9.9.9\"}",
-            current) is null);
+            current).Outcome == UpdateCheckOutcome.Unreachable);
         check("update: http ditolak", !UpdateChecker.IsSafeReleaseUrl(
             "http://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/latest"));
         check("update: repo lain ditolak", !UpdateChecker.IsSafeReleaseUrl(
             "https://github.com/orang/lain/releases/latest"));
-        check("update: jawaban rusak aman", UpdateChecker.Parse("bukan json", current) is null);
+        check("update: jawaban rusak berarti tidak terjangkau",
+            UpdateChecker.Parse("bukan json", current).Outcome == UpdateCheckOutcome.Unreachable);
         var now = new DateTime(2026, 12, 26, 9, 0, 0, DateTimeKind.Utc);
         check("update: cek otomatis sekali sehari",
             UpdateChecker.ShouldAutoCheck(true, null, now) &&
