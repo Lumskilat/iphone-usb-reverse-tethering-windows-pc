@@ -99,7 +99,7 @@ try {
     $phone = Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^USB\\VID_05AC&PID_12A[0-9A-F]\\[^&]+$' } | Select-Object -First 1
     if (-not $phone) { throw 'No iPhone on USB. Plug it in with a data cable (unlock it once if it has been locked for a while) and run Setup again.' }
     $id = $phone.InstanceId
-    Info "$($phone.FriendlyName) [$($phone.Status)] $id"
+    Info "phone: $($phone.FriendlyName) [$($phone.Status)] $id"
 
     # Before touching the driver at all: a device already pending a reboot (typically
     # from a clean uninstall minutes earlier) would take the filter registration and

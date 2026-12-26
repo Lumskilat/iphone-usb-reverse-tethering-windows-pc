@@ -84,7 +84,11 @@ public static partial class Redactor
     [GeneratedRegex(@"[A-Za-z]:\\\\Users\\\\[^\\""\\\\]+", RegexOptions.IgnoreCase)]
     private static partial Regex UserProfileEscaped();
 
-    [GeneratedRegex(@"[A-Za-z]:\\Users\\[^\\""\s]+", RegexOptions.IgnoreCase)]
+    // Username boleh mengandung spasi (C:\Users\John Doe\...): pola lama
+    // berhenti di spasi pertama dan menyisakan separuh nama di baris
+    // "Log diekspor ke ...". Karakter yang dilarang Windows di nama
+    // berkas jadi batasnya, bukan spasi.
+    [GeneratedRegex(@"[A-Za-z]:\\Users\\[^\\/:*?""<>|\r\n]+", RegexOptions.IgnoreCase)]
     private static partial Regex UserProfile();
 
     // Nilai string JSON boleh memuat escape (\" di nama, \uXXXX); pola
@@ -97,7 +101,13 @@ public static partial class Redactor
         RegexOptions.IgnoreCase)]
     private static partial Regex JsonDeviceId();
 
-    [GeneratedRegex(@"((?:phone detected:|phone:|phone=)\s*)[^\[\r\n(]+?(\s*(?:\[|adapter=|$))",
+    // Bentuk baris aslinya: "iPhone terdeteksi: <nama>" (watchdog, ID),
+    // "iPhone detected: <nama>" (EN; dulu tertangkap tidak sengaja lewat
+    // potongan "phone detected:"), "phone detected: <nama>" (engine),
+    // "phone: <nama> [status] <id>", "phone=<nama> adapter=...".
+    // Nama boleh mengandung kurung, jadi kurung bukan batas; yang jadi
+    // batas hanya [status], adapter=, atau akhir baris.
+    [GeneratedRegex(@"((?:phone detected:|iPhone detected:|iPhone terdeteksi:|phone:|phone=)\s*)[^\[\r\n]+?(\s*(?:\[|adapter=|$))",
         RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex PhoneNameLog();
 

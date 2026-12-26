@@ -992,6 +992,11 @@ public static class SelfTest
             "phone detected: iPhone Budi",
             "lease MAC 11-22-33-44-55-66 ip 192.168.137.199 timing wait-filter 0.20s",
             "path json C:\\\\Users\\\\budi\\\\AppData\\\\Local\\\\UsbShare",
+            // Username ber-spasi di luar AppData (baris "Log diekspor ke"
+            // sesudah ekspor) dan nama iPhone bentuk watchdog ID/berkurung.
+            "Log diekspor ke C:\\Users\\John Doe\\Desktop\\a.log",
+            "iPhone terdeteksi: iPhone (Budi)",
+            "phone: iPhone (Budi) [OK CM_PROB_NONE] USB\\VID_05AC&PID_12A8\\SERIALFAKE123",
             // Bentuk persis JSON probe sungguhan: & ter-escape \u0026,
             // backslash ganda. Bentuk inilah yang lolos di uji 1.5.2 pertama.
             "{\"phone\":{\"name\":\"iPhone \\\"Budi\\\"\",\"id\":\"USB\\\\VID_05AC\\u0026PID_12A8\\\\SERIALFAKE123\",\"problem\":\"CM_PROB_NONE\"},",
@@ -1019,6 +1024,12 @@ public static class SelfTest
             !clean.Contains("OTHERFAKE789") && clean.Contains("VEN_8086"), clean);
         check("sensor: GUID dan UDID ter-escape hilang",
             !clean.Contains("11111111") && !clean.Contains("00009999"), clean);
+        check("sensor: username ber-spasi hilang utuh",
+            !clean.Contains("John") && !clean.Contains("Doe") &&
+            clean.Contains("%USERPROFILE%\\Desktop\\a.log"), clean);
+        check("sensor: nama iPhone terdeteksi/berkurung hilang",
+            clean.Contains("iPhone terdeteksi: <iPhone>") &&
+            clean.Contains("phone: <iPhone> [OK CM_PROB_NONE]"), clean);
     }
 
     // --- Pemeriksa update --------------------------------------------------------
