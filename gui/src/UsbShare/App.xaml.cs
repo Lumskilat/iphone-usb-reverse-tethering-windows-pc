@@ -103,6 +103,7 @@ public partial class App : Application
 
         var viewModel = new MainViewModel(settings, demo, elevated || demo);
         if (demo) viewModel.LoadDemo(Value(args, "--state="));
+        if (demo && Has(args, "--update-demo")) viewModel.ShowDemoUpdate();
         var window = new MainWindow(viewModel, settings) { DemoMotion = demo ? Value(args, "--motion=") : null };
         if (demo && Value(args, "--pos=") is { } pos)
         {

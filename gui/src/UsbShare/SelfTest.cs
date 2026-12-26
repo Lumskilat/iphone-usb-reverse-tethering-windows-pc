@@ -75,6 +75,8 @@ public static class SelfTest
             VisualLayout(Check);
             MotionChecks(Check);
             GuideChecks(Check);
+            RedactionChecks(Check);
+            UpdateChecks(Check);
 
             if (args.Any(a => a.Equals("--gagal-sengaja", StringComparison.OrdinalIgnoreCase)))
                 Check("kegagalan yang disengaja", false);
@@ -975,6 +977,63 @@ public static class SelfTest
         root.Measure(new Size(width, height));
         root.Arrange(new Rect(0, 0, width, height));
         root.UpdateLayout();
+    }
+
+
+    // --- Sensor laporan/log ----------------------------------------------------
+
+    private static void RedactionChecks(CheckFn check)
+    {
+        var raw = string.Join("\n",
+            "engine: C:\\Users\\budi\\AppData\\Local\\UsbShare\\engine\\1.5.2\\USB-Share.ps1",
+            "{\"phone\":{\"name\":\"iPhone Budi\",\"id\":\"USB\\\\VID_05AC&PID_12A8\\\\000099990001AAAA2222BBBB\",\"problem\":\"CM_PROB_NONE\"},",
+            "\"adapter\":{\"name\":\"Ethernet 5\",\"guid\":\"{11111111-2222-3333-4444-555555555555}\",\"mac\":\"AA-BB-CC-DD-EE-FF\"},",
+            "\"lease\":{\"ip\":\"192.168.137.199\",\"mac\":\"aa:bb:cc:dd:ee:ff\"},\"configIndex\":\"2/0\"}",
+            "phone detected: iPhone Budi",
+            "lease MAC 11-22-33-44-55-66 ip 192.168.137.199 timing wait-filter 0.20s",
+            "path json C:\\\\Users\\\\budi\\\\AppData\\\\Local\\\\UsbShare");
+        var clean = Redactor.Redact(raw);
+        check("sensor: serial iPhone hilang", !clean.Contains("000099990001AAAA2222BBBB"), clean);
+        check("sensor: VID/PID dipertahankan", clean.Contains("VID_05AC&PID_12A8"));
+        check("sensor: nama iPhone hilang", !clean.Contains("Budi") && !clean.Contains("budi"), clean);
+        check("sensor: MAC asli hilang", !clean.Contains("AA-BB") && !clean.Contains("11-22-33"));
+        check("sensor: MAC konsisten satu label", clean.Split("MAC-1").Length - 1 == 2, clean);
+        check("sensor: MAC kedua label lain", clean.Contains("MAC-2"));
+        check("sensor: GUID hilang", !clean.Contains("11111111-2222"));
+        check("sensor: path jadi %LOCALAPPDATA%", clean.Contains("%LOCALAPPDATA%"));
+        check("sensor: IP lease dipertahankan", clean.Contains("192.168.137.199"));
+        check("sensor: nama adapter dipertahankan", clean.Contains("Ethernet 5"));
+        check("sensor: problem dan configIndex dipertahankan",
+            clean.Contains("CM_PROB_NONE") && clean.Contains("2/0"));
+        check("sensor: timing dipertahankan", clean.Contains("wait-filter 0.20s"));
+    }
+
+    // --- Pemeriksa update --------------------------------------------------------
+
+    private static void UpdateChecks(CheckFn check)
+    {
+        var current = new Version(1, 5, 2);
+        var newer = UpdateChecker.Parse(
+            "{\"tag_name\":\"v1.5.3\",\"html_url\":\"https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/tag/v1.5.3\",\"body\":\"catatan\"}",
+            current);
+        check("update: versi lebih baru dikenali", newer?.Version == new Version(1, 5, 3));
+        check("update: versi sama bukan update", UpdateChecker.Parse(
+            "{\"tag_name\":\"v1.5.2\",\"html_url\":\"https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/tag/v1.5.2\"}",
+            current) is null);
+        check("update: tautan asing ditolak", UpdateChecker.Parse(
+            "{\"tag_name\":\"v9.9.9\",\"html_url\":\"https://evil.example/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/tag/v9.9.9\"}",
+            current) is null);
+        check("update: http ditolak", !UpdateChecker.IsSafeReleaseUrl(
+            "http://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/latest"));
+        check("update: repo lain ditolak", !UpdateChecker.IsSafeReleaseUrl(
+            "https://github.com/orang/lain/releases/latest"));
+        check("update: jawaban rusak aman", UpdateChecker.Parse("bukan json", current) is null);
+        var now = new DateTime(2026, 12, 26, 9, 0, 0, DateTimeKind.Utc);
+        check("update: cek otomatis sekali sehari",
+            UpdateChecker.ShouldAutoCheck(true, null, now) &&
+            !UpdateChecker.ShouldAutoCheck(true, now.AddHours(-2), now) &&
+            UpdateChecker.ShouldAutoCheck(true, now.AddHours(-25), now) &&
+            !UpdateChecker.ShouldAutoCheck(false, null, now));
     }
 
     private static (bool Ok, string Detail) DetailRows(MainWindow window, FrameworkElement root)

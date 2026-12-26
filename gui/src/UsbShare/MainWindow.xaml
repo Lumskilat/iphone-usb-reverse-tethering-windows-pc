@@ -487,7 +487,7 @@
                                  nilai yang belum ada tampil redup miring
                                  supaya "belum muncul" terbaca sebagai
                                  keadaan, bukan sebagai data. -->
-                            <Grid x:Name="DetailPhone" Margin="0,6,0,0">
+                            <Grid x:Name="DetailPhone" Margin="0,3,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -513,7 +513,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailAdapter" Margin="0,3.5,0,0">
+                            <Grid x:Name="DetailAdapter" Margin="0,1,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -539,7 +539,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailPhoneIp" Margin="0,3.5,0,0">
+                            <Grid x:Name="DetailPhoneIp" Margin="0,1,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -565,7 +565,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailUplink" Margin="0,3.5,0,0">
+                            <Grid x:Name="DetailUplink" Margin="0,1,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -591,7 +591,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
-                            <Grid x:Name="DetailDuration" Margin="0,3.5,0,0">
+                            <Grid x:Name="DetailDuration" Margin="0,1,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="118" />
                                     <ColumnDefinition Width="*" />
@@ -618,14 +618,14 @@
                                 </TextBlock>
                             </Grid>
 
-                            <Border Height="1" Margin="0,5" Background="{DynamicResource DividerBrush}" />
+                            <Border Height="1" Margin="0,2" Background="{DynamicResource DividerBrush}" />
 
                             <TextBlock Text="{Binding L[SectionSetup]}"
                                        Style="{StaticResource SectionTitle}" />
-                            <ItemsControl ItemsSource="{Binding SetupItems}" Margin="0,6,0,0">
+                            <ItemsControl ItemsSource="{Binding SetupItems}" Margin="0,3,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Margin="0,1">
+                                        <Grid Margin="0,0.5">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="26" />
                                                 <ColumnDefinition Width="*" />
@@ -701,7 +701,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <TextBlock x:Name="SetupSummaryEl" Text="{Binding SetupSummary}" FontSize="12.5"
-                                       Margin="0,5,0,0"
+                                       Margin="0,3,0,0"
                                        Foreground="{DynamicResource MutedBrush}"
                                        TextWrapping="Wrap" />
                             <!-- Dua tombol driver sebanding dalam kolomnya sendiri,
@@ -709,7 +709,7 @@
                                  dan keadaan sesi: keduanya mati selama sesi
                                  jalan, dan uninstall mati kalau driver-nya
                                  memang belum ada. -->
-                            <Grid Margin="0,6,0,0">
+                            <Grid Margin="0,4,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="8" />
@@ -736,7 +736,13 @@
                                  daftar log dan jarak panel ini, bukan dari
                                  jendelanya, dan self-test menjaga ukuran
                                  normal tetap tanpa gulir. -->
-                            <Button x:Name="GuideButton" Margin="0,6,0,0"
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            <Button x:Name="GuideButton" Grid.Column="0"
                                     Style="{StaticResource GhostButton}"
                                     Padding="10,5" FontSize="12.5"
                                     Click="OnGuideToggle"
@@ -753,6 +759,47 @@
                                                Foreground="{DynamicResource MutedBrush}" />
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="CheckUpdateButton" Grid.Column="2"
+                                    Style="{StaticResource GhostButton}"
+                                    Padding="10,5" FontSize="12.5"
+                                    Command="{Binding CheckUpdateCommand}"
+                                    ToolTip="{Binding L[UpdateAutoHint]}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE895;" Style="{StaticResource IconGlyph}"
+                                               FontSize="12" Margin="0,1,8,0"
+                                               Foreground="{DynamicResource AccentSolidBrush}" />
+                                    <TextBlock Text="{Binding L[UpdateCheck]}"
+                                               FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            </Grid>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding L[UpdateAuto]}" FontSize="12.5"
+                                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding UpdateStatus}" FontSize="11.5"
+                                               Margin="0,1,0,0" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource MutedBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding UpdateStatus}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}"
+                                          VerticalAlignment="Top" Margin="0,1,0,0"
+                                          ToolTip="{Binding L[UpdateAutoHint]}"
+                                          IsChecked="{Binding AutoUpdateCheck}" />
+                            </Grid>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -1161,5 +1208,43 @@
             </Border>
             </Grid>
         </DockPanel>
+        <!-- Popup update: overlay tenang di tengah jendela. Dia tidak
+             mengunduh atau memasang apa pun; Unduh membuka halaman rilis
+             di browser, Nanti menutupnya. -->
+        <Border Visibility="{Binding UpdatePopupVisibility}"
+                Background="#66000000">
+            <Border Width="440" MaxHeight="520" HorizontalAlignment="Center"
+                    VerticalAlignment="Center" CornerRadius="18" Padding="24,20"
+                    Background="{DynamicResource SolidBackgroundBrush}"
+                    BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="{Binding UpdateTitle}" FontSize="19"
+                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding L[UpdateAvailableBody]}" Margin="0,8,0,0"
+                               FontSize="13" LineHeight="18" TextWrapping="Wrap"
+                               Foreground="{DynamicResource MutedBrush}" />
+                    <ScrollViewer MaxHeight="220" Margin="0,12,0,0"
+                                  VerticalScrollBarVisibility="Auto">
+                        <TextBlock Text="{Binding UpdateNotes}" FontSize="12.5"
+                                   LineHeight="17" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Style="{StaticResource GhostButton}"
+                                Padding="10,8" FontSize="13"
+                                Content="{Binding L[UpdateLater]}"
+                                Command="{Binding DismissUpdateCommand}" />
+                        <Button Grid.Column="2" Style="{StaticResource PrimaryButton}"
+                                Padding="10,8" FontSize="13"
+                                Content="{Binding L[UpdateDownload]}"
+                                Command="{Binding OpenUpdateCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </Window>

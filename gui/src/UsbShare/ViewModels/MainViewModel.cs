@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -101,6 +102,9 @@ public sealed class MainViewModel : ViewModelBase
         SetEnglishCommand = new RelayCommand(() => SetLanguage("en"));
         SetDarkCommand = new RelayCommand(() => SetTheme(dark: true));
         SetLightCommand = new RelayCommand(() => SetTheme(dark: false));
+        CheckUpdateCommand = new RelayCommand(() => _ = CheckUpdateAsync(manual: true));
+        OpenUpdateCommand = new RelayCommand(OpenUpdate);
+        DismissUpdateCommand = new RelayCommand(() => UpdatePopupVisible = false);
 
         ThemeManager.Changed += () =>
         {
@@ -126,6 +130,9 @@ public sealed class MainViewModel : ViewModelBase
     public RelayCommand SetEnglishCommand { get; }
     public RelayCommand SetDarkCommand { get; }
     public RelayCommand SetLightCommand { get; }
+    public RelayCommand CheckUpdateCommand { get; }
+    public RelayCommand OpenUpdateCommand { get; }
+    public RelayCommand DismissUpdateCommand { get; }
 
     // --- Keadaan besar --------------------------------------------------------
 
@@ -350,6 +357,13 @@ public sealed class MainViewModel : ViewModelBase
         _timer.Start();
 
         if (_settings.AutoStart && CanStart) StartSession();
+
+        // Cek update diam-diam, paling sering sekali sehari, dan tidak
+        // pernah menghalangi apa pun: dia jalan di latar dan kegagalan
+        // jaringan berarti tidak ada popup, bukan pesan error.
+        if (UpdateChecker.ShouldAutoCheck(_settings.AutoUpdateCheck,
+                _settings.LastUpdateCheckUtc, DateTime.UtcNow))
+            _ = CheckUpdateAsync(manual: false);
     }
 
     private void Tick()
@@ -782,13 +796,13 @@ public sealed class MainViewModel : ViewModelBase
         builder.AppendLine("## " + L["DiagLog"]);
         foreach (var entry in LogEntries.TakeLast(100)) builder.AppendLine(entry.Line);
 
-        if (TryCopy(builder.ToString())) AddLog("OK", L["NoteDiagnosticsCopied"]);
+        if (TryCopy(Redactor.Redact(builder.ToString()))) AddLog("OK", L["NoteDiagnosticsCopied"]);
     }
 
     private void CopyLog()
     {
         var text = string.Join(Environment.NewLine, LogEntries.Select(e => e.Line));
-        if (TryCopy(text)) AddLog("OK", L["NoteLogCopied"]);
+        if (TryCopy(Redactor.Redact(text))) AddLog("OK", L["NoteLogCopied"]);
     }
 
     private void ExportLog()
@@ -801,7 +815,8 @@ public sealed class MainViewModel : ViewModelBase
         if (dialog.ShowDialog() != true) return;
         try
         {
-            File.WriteAllLines(dialog.FileName, LogEntries.Select(e => e.Line));
+            File.WriteAllText(dialog.FileName,
+                Redactor.Redact(string.Join(Environment.NewLine, LogEntries.Select(e => e.Line))));
             AddLog("OK", L.Format("NoteLogExported", dialog.FileName));
         }
         catch (Exception ex)
@@ -820,6 +835,106 @@ public sealed class MainViewModel : ViewModelBase
         catch
         {
             return false; // clipboard dikunci aplikasi lain, bukan alasan crash
+        }
+    }
+
+
+    // --- Update ---------------------------------------------------------------
+
+    private UpdateInfo? _pendingUpdate;
+    private bool _updateChecking;
+    private bool _updatePopupVisible;
+    private string _updateStatus = "";
+
+    public bool AutoUpdateCheck
+    {
+        get => _settings.AutoUpdateCheck;
+        set
+        {
+            if (_settings.AutoUpdateCheck == value) return;
+            _settings.AutoUpdateCheck = value;
+            _settings.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool UpdatePopupVisible
+    {
+        get => _updatePopupVisible;
+        set { if (_updatePopupVisible != value) { _updatePopupVisible = value; OnPropertyChanged(); OnPropertyChanged(nameof(UpdatePopupVisibility)); } }
+    }
+
+    public Visibility UpdatePopupVisibility =>
+        _updatePopupVisible ? Visibility.Visible : Visibility.Collapsed;
+
+    public string UpdateTitle => _pendingUpdate is null ? ""
+        : L.Format("UpdateAvailableTitle", _pendingUpdate.Version.ToString(3));
+    public string UpdateNotes => _pendingUpdate?.Notes ?? "";
+    public string UpdateStatus => _updateStatus;
+
+    /// <summary>Demo popup untuk tangkapan jendela sungguhan; tidak ada
+    /// jaringan dan tidak ada yang dibuka.</summary>
+    public void ShowDemoUpdate()
+    {
+        _pendingUpdate = new UpdateInfo(new Version(1, 5, 3),
+            L["UpdateDemoNotes"],
+            "https://github.com/Lumskilat/iphone-usb-reverse-tethering-windows-pc/releases/latest");
+        UpdatePopupVisible = true;
+        OnPropertyChanged(nameof(UpdateTitle));
+        OnPropertyChanged(nameof(UpdateNotes));
+    }
+
+    private async Task CheckUpdateAsync(bool manual)
+    {
+        if (_updateChecking || _demo) return;
+        _updateChecking = true;
+        if (manual) SetUpdateStatus(L["UpdateChecking"]);
+        try
+        {
+            var update = await UpdateChecker.CheckAsync();
+            _settings.LastUpdateCheckUtc = DateTime.UtcNow;
+            _settings.Save();
+            if (update is not null)
+            {
+                _pendingUpdate = update;
+                OnPropertyChanged(nameof(UpdateTitle));
+                OnPropertyChanged(nameof(UpdateNotes));
+                UpdatePopupVisible = true;
+                SetUpdateStatus(L.Format("UpdateAvailableTitle", update.Version.ToString(3)));
+            }
+            else if (manual)
+            {
+                // Null bisa berarti terbaru atau jaringan mati; teksnya
+                // tidak mengklaim yang tidak dibuktikan.
+                SetUpdateStatus(L["UpdateNoneOrOffline"]);
+            }
+        }
+        catch
+        {
+            if (manual) SetUpdateStatus(L["UpdateNoneOrOffline"]);
+        }
+        finally { _updateChecking = false; }
+    }
+
+    private void SetUpdateStatus(string text)
+    {
+        _updateStatus = text;
+        OnPropertyChanged(nameof(UpdateStatus));
+    }
+
+    private void OpenUpdate()
+    {
+        // Tautan divalidasi ulang tepat sebelum dibuka, bukan cuma saat
+        // jawaban GitHub dibaca.
+        if (_pendingUpdate is null || !UpdateChecker.IsSafeReleaseUrl(_pendingUpdate.Url)) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(_pendingUpdate.Url) { UseShellExecute = true });
+            UpdatePopupVisible = false;
+        }
+        catch
+        {
+            SetUpdateStatus(L["UpdateNoneOrOffline"]);
         }
     }
 

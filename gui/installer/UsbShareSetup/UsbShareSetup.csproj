@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -17,7 +17,7 @@
 
     <!-- Versi datang dari script build, yang membacanya dari payload.json.
          Nilai di sini cuma cadangan untuk build dev tanpa payload. -->
-    <SetupVersion Condition="'$(SetupVersion)' == ''">1.5.1</SetupVersion>
+    <SetupVersion Condition="'$(SetupVersion)' == ''">1.5.2</SetupVersion>
     <AssemblyTitle>USB Share Setup</AssemblyTitle>
     <Product>USB Share</Product>
     <Company>Lumskilat</Company>

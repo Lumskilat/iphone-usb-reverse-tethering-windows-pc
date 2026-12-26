@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -118,7 +118,7 @@ public partial class SetupWindow : Window
 
     public string Version => _payload?.Info.Version
         ?? System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)
-        ?? "1.5.1";
+        ?? "1.5.2";
 
     private string AppDirectory => _options.AppDir ?? _existing?.Directory ?? Engine.DefaultDirectory;
 

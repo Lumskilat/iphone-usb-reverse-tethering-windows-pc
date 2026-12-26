@@ -25,6 +25,11 @@ public sealed class Settings
     public bool LogExpanded { get; set; } = true;
     public bool LogAutoScroll { get; set; } = true;
 
+    /// <summary>Cek update otomatis sekali sehari. Bisa dimatikan;
+    /// tombol Periksa update tetap jalan manual.</summary>
+    public bool AutoUpdateCheck { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
     public static Settings Load()
     {
         try

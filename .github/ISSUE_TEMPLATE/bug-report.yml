@@ -28,7 +28,7 @@ body:
     id: report
     attributes:
       label: "Diagnostic report / Laporan dari tombol Salin laporan"
-      description: "Paste the whole thing, don't trim it. / Tempel semuanya, jangan dipotong."
+      description: "Since 1.5.2 the report is redacted automatically (iPhone serial, MAC addresses, Windows username, iPhone name). Still give it a quick read before posting, and remove anything you are not comfortable sharing. / Sejak 1.5.2 laporan disensor otomatis (serial iPhone, MAC address, username Windows, nama iPhone). Tetap baca sekilas sebelum kirim, dan hapus apa pun yang tidak nyaman kamu bagikan."
       render: text
     validations:
       required: true
@@ -36,7 +36,7 @@ body:
     id: version
     attributes:
       label: "USBShare version / Versi USBShare"
-      placeholder: "1.5.1"
+      placeholder: "1.5.2"
     validations:
       required: true
   - type: dropdown

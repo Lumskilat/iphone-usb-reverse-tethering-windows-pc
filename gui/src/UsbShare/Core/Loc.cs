@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Globalization;
 
 namespace UsbShare.Core;
@@ -176,6 +176,17 @@ public sealed class Loc : INotifyPropertyChanged
         ["DriverUninstall"] = "Uninstall driver",
 
         ["GuideButton"] = "Cara install driver",
+        ["UpdateCheck"] = "Periksa update",
+        ["UpdateChecking"] = "Memeriksa update…",
+        ["UpdateNoneOrOffline"] = "Sudah versi terbaru, atau GitHub tidak terjangkau.",
+        ["UpdateAvailableTitle"] = "USBShare {0} tersedia",
+        ["UpdateAvailableBody"] = "Versi baru sudah terbit di GitHub. Tombol Unduh membuka halaman rilisnya di browser; aplikasi ini tidak mengunduh atau memasang apa pun sendiri.",
+        ["UpdateDownload"] = "Unduh",
+        ["UpdateLater"] = "Nanti",
+        ["UpdateAuto"] = "Cek update otomatis",
+        ["UpdateAutoHint"] = "Sekali sehari bertanya ke GitHub. Matikan kalau tidak mau aplikasi menghubungi internet sendiri.",
+        ["UpdateDemoNotes"] = "Contoh catatan rilis. Sensor otomatis laporan dan log, plus pemeriksa update.",
+
         ["GuideTitle"] = "Cara install driver",
         ["GuideSubtitle"] = "Sekali saja per PC. Sesudah itu tinggal colok iPhone lalu tekan Mulai.",
         ["GuideClose"] = "Tutup panduan",
@@ -407,6 +418,17 @@ public sealed class Loc : INotifyPropertyChanged
         ["DriverUninstall"] = "Uninstall driver",
 
         ["GuideButton"] = "How to install the driver",
+        ["UpdateCheck"] = "Check for updates",
+        ["UpdateChecking"] = "Checking for updates…",
+        ["UpdateNoneOrOffline"] = "Already up to date, or GitHub could not be reached.",
+        ["UpdateAvailableTitle"] = "USBShare {0} is available",
+        ["UpdateAvailableBody"] = "A new version is out on GitHub. Download opens the release page in your browser; this app never downloads or installs anything itself.",
+        ["UpdateDownload"] = "Download",
+        ["UpdateLater"] = "Later",
+        ["UpdateAuto"] = "Check for updates automatically",
+        ["UpdateAutoHint"] = "Asks GitHub once a day. Turn it off if you do not want the app contacting the internet on its own.",
+        ["UpdateDemoNotes"] = "Sample release notes. Automatic redaction for reports and logs, plus an update checker.",
+
         ["GuideTitle"] = "How to install the driver",
         ["GuideSubtitle"] = "Once per PC. After that, just plug the iPhone in and press Start.",
         ["GuideClose"] = "Close the guide",
