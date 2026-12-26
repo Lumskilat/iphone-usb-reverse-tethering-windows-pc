@@ -991,13 +991,19 @@ public static class SelfTest
             "\"lease\":{\"ip\":\"192.168.137.199\",\"mac\":\"aa:bb:cc:dd:ee:ff\"},\"configIndex\":\"2/0\"}",
             "phone detected: iPhone Budi",
             "lease MAC 11-22-33-44-55-66 ip 192.168.137.199 timing wait-filter 0.20s",
-            "path json C:\\\\Users\\\\budi\\\\AppData\\\\Local\\\\UsbShare");
+            "path json C:\\\\Users\\\\budi\\\\AppData\\\\Local\\\\UsbShare",
+            // Bentuk persis JSON probe sungguhan: & ter-escape \u0026,
+            // backslash ganda. Bentuk inilah yang lolos di uji 1.5.2 pertama.
+            "{\"phone\":{\"name\":\"iPhone \\\"Budi\\\"\",\"id\":\"USB\\\\VID_05AC\\u0026PID_12A8\\\\SERIALFAKE123\",\"problem\":\"CM_PROB_NONE\"},",
+            "\"adapter\":{\"name\":\"Ethernet 5\",\"pnpId\":\"USB\\\\VID_05AC\\u0026PID_12A8\\u0026MI_02\\\\6\\u0026INSTFAKE456\\u00260\\u00260002\",",
+            "\"guid\":\"{11111111\\u002D2222\\u002D3333\\u002D4444\\u002D555555555555}\",\"mac\":\"AA\\u003ABB\\u003ACC\\u003ADD\\u003AEE\\u003AFF\"},",
+            "\"other\":{\"id\":\"PCI\\\\VEN_8086\\u0026DEV_1234\\\\3\\u0026OTHERFAKE789\\u00260\\u0026A0\"},\"udid\":\"00009999\\u002D0001AAAA2222BBBB\"}");
         var clean = Redactor.Redact(raw);
         check("sensor: serial iPhone hilang", !clean.Contains("000099990001AAAA2222BBBB"), clean);
         check("sensor: VID/PID dipertahankan", clean.Contains("VID_05AC&PID_12A8"));
         check("sensor: nama iPhone hilang", !clean.Contains("Budi") && !clean.Contains("budi"), clean);
         check("sensor: MAC asli hilang", !clean.Contains("AA-BB") && !clean.Contains("11-22-33"));
-        check("sensor: MAC konsisten satu label", clean.Split("MAC-1").Length - 1 == 2, clean);
+        check("sensor: MAC konsisten satu label", clean.Split("MAC-1").Length - 1 == 3, clean);
         check("sensor: MAC kedua label lain", clean.Contains("MAC-2"));
         check("sensor: GUID hilang", !clean.Contains("11111111-2222"));
         check("sensor: path jadi %LOCALAPPDATA%", clean.Contains("%LOCALAPPDATA%"));
@@ -1006,6 +1012,13 @@ public static class SelfTest
         check("sensor: problem dan configIndex dipertahankan",
             clean.Contains("CM_PROB_NONE") && clean.Contains("2/0"));
         check("sensor: timing dipertahankan", clean.Contains("wait-filter 0.20s"));
+        check("sensor: serial JSON ter-escape hilang", !clean.Contains("SERIALFAKE123"), clean);
+        check("sensor: instance pnpId ter-escape hilang", !clean.Contains("INSTFAKE456"), clean);
+        check("sensor: MI_02 dipertahankan", clean.Contains("MI_02"), clean);
+        check("sensor: id bus lain segmen akhir hilang",
+            !clean.Contains("OTHERFAKE789") && clean.Contains("VEN_8086"), clean);
+        check("sensor: GUID dan UDID ter-escape hilang",
+            !clean.Contains("11111111") && !clean.Contains("00009999"), clean);
     }
 
     // --- Pemeriksa update --------------------------------------------------------
